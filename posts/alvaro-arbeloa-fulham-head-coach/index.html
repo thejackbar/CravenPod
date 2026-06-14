@@ -187,6 +187,40 @@ body::before {
 .principle h4 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.02rem; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.01em; }
 .principle p { font-size: 0.88rem; line-height: 1.65; color: var(--ink-soft); margin: 0; }
 
+/* ---- Scout report (external analysis) ---- */
+.scout { margin: 34px 0; border: 1px solid var(--glass-edge); border-left: 3px solid var(--aqua); border-radius: var(--r-lg); background: var(--glass); padding: 26px 28px; -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%); box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255,255,255,0.06); }
+.scout-head { display: flex; align-items: center; gap: 13px; margin-bottom: 18px; }
+.scout-avatar { width: 42px; height: 42px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 0.92rem; color: var(--bg-0); background: linear-gradient(135deg, var(--aqua), #b7e6ef); letter-spacing: -0.02em; }
+.scout-id { display: flex; flex-direction: column; gap: 1px; }
+.scout-name { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 1rem; letter-spacing: -0.01em; }
+.scout-handle { font-family: 'JetBrains Mono', monospace; font-size: 0.64rem; letter-spacing: 0.1em; color: var(--ink-mute); }
+.scout-handle a { color: var(--aqua); text-decoration: none; }
+.scout-handle a:hover { text-decoration: underline; }
+.scout-tag { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.56rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-mute); border: 1px solid var(--glass-edge); border-radius: var(--r-pill); padding: 5px 11px; }
+.scout p { font-size: 0.95rem; line-height: 1.72; color: var(--ink-soft); margin-bottom: 14px; }
+.scout p:last-child { margin-bottom: 0; }
+.scout-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0; }
+.scout-col { background: rgba(255,255,255,0.03); border: 1px solid var(--glass-edge); border-radius: var(--r-md); padding: 16px 18px; }
+.scout-col h4 { font-family: 'JetBrains Mono', monospace; font-size: 0.6rem; letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 12px; }
+.scout-col.on h4 { color: var(--fulham-green); }
+.scout-col.off h4 { color: var(--accent); }
+.scout-col ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.scout-col li { font-size: 0.86rem; line-height: 1.55; color: var(--ink-soft); padding-left: 16px; position: relative; }
+.scout-col li::before { content: ''; position: absolute; left: 0; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.6; }
+.scout-col.on li { color: var(--ink-soft); }
+
+/* Squad-fit grid */
+.fit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0 4px; }
+.fit { display: flex; align-items: flex-start; gap: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--glass-edge); border-radius: var(--r-md); padding: 14px 16px; }
+.fit-badge { flex: none; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 0.9rem; margin-top: 1px; }
+.fit-badge.yes { color: var(--ok); border: 1px solid rgba(110,232,154,0.4); background: rgba(110,232,154,0.08); }
+.fit-badge.watch { color: var(--warn); border: 1px solid rgba(212,160,21,0.4); background: rgba(212,160,21,0.08); }
+.fit-badge.risk { color: var(--danger); border: 1px solid rgba(255,85,119,0.4); background: rgba(255,85,119,0.08); }
+.fit-text b { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 0.95rem; }
+.fit-text span { display: block; font-size: 0.82rem; line-height: 1.5; color: var(--ink-soft); margin-top: 3px; }
+.scout-verdict { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 0.95rem; line-height: 1.72; color: var(--ink); }
+.scout-verdict em { font-style: normal; font-weight: 300; background: linear-gradient(135deg, #6ec3d4 0%, #a7dde8 60%, #d6f1f6 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
 /* Brief checklist */
 .brief-check { margin: 30px 0; border: 1px solid var(--glass-edge); border-radius: var(--r-lg); overflow: hidden; background: var(--glass); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
 .brief-row { display: grid; grid-template-columns: 44px 1fr 1.4fr; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--rule); align-items: start; }
@@ -248,6 +282,9 @@ body::before {
   .interactive-section { padding: 44px 20px; }
   .honours-strip { grid-template-columns: repeat(2, 1fr); }
   .principle-grid { grid-template-columns: 1fr; }
+  .scout-cols { grid-template-columns: 1fr; }
+  .fit-grid { grid-template-columns: 1fr; }
+  .scout { padding: 20px; }
   .brief-row { grid-template-columns: 36px 1fr; }
   .brief-evidence { grid-column: 2; }
   .ladder-step { grid-template-columns: 84px 1fr; gap: 12px; }
@@ -311,8 +348,6 @@ body::before {
     <div class="section-kicker">§ 01 · The Story</div>
     <h2>How the search ended <em>somewhere nobody was looking.</em></h2>
     <p class="lede">When Marco Silva's departure for Benfica was confirmed on 2 June, we mapped the race the way everyone mapped it: McKenna the favourite, Frank second, Slot the intriguing third name, a tier of credible alternatives behind them. Twelve names. Arbeloa appeared on none of the boards and in none of the briefings. Then, on 10 June, David Ornstein reported in The Athletic that Fulham had held talks with him about the head coach role, and the picture changed in an afternoon.</p>
-    <p>The shape of it makes more sense than the surprise suggests. McKenna, per The Athletic's reporting, wants a break from football rather than a new job. Frank has had Crystal Palace doing more concrete work on him than Fulham. The alternative names in the same reporting (Matthias Jaissle at Al-Ahli, Sebastian Hoeness at Stuttgart, Bruno Genesio at Lille, Marcelino) are the standard data-led longlist of a modern Premier League search, and Goal has since added Rúben Amorim to the pile. Arbeloa is the one the club actually sat down with.</p>
-    <p>One honesty note before we start. As we publish, no announcement has been made. The reporting says advanced talks, expected appointment, paperwork rather than persuasion. If it collapses, this becomes a very detailed profile of a man who nearly managed Fulham. We have been burned by "done deals" before, so consider the caveat filed.</p>
     <div class="pullquote gold">
       <p>"I have already made the leap, improved greatly over these four months, and I feel prepared for new challenges."</p>
       <cite>Álvaro Arbeloa, confirming his Real Madrid exit, June 2026</cite>
@@ -328,11 +363,11 @@ body::before {
 
     <div class="timeline-wrap">
       <div class="timeline-tabs" id="era-tabs">
-        <button class="timeline-tab active" data-era="early">2000–07 · The start</button>
-        <button class="timeline-tab" data-era="liverpool">2007–09 · Liverpool</button>
-        <button class="timeline-tab" data-era="madrid">2009–16 · Real Madrid</button>
-        <button class="timeline-tab" data-era="spain">2008–13 · Spain</button>
-        <button class="timeline-tab" data-era="end">2016–17 · The coda</button>
+        <button class="timeline-tab active" data-era="early">2000-07 · The start</button>
+        <button class="timeline-tab" data-era="liverpool">2007-09 · Liverpool</button>
+        <button class="timeline-tab" data-era="madrid">2009-16 · Real Madrid</button>
+        <button class="timeline-tab" data-era="spain">2008-13 · Spain</button>
+        <button class="timeline-tab" data-era="end">2016-17 · The coda</button>
       </div>
       <div class="timeline-spine" id="era-spine">
         <div class="timeline-seg active" data-era="early" style="width:24%; background:#9d8bff;"></div>
@@ -345,7 +380,7 @@ body::before {
         <div class="timeline-era active" data-era="early">
           <div class="timeline-era-head">
             <div class="timeline-era-title">The academy kid who had to leave to arrive</div>
-            <div class="timeline-era-years">Real Madrid youth → Deportivo · 2000–Jan 2007</div>
+            <div class="timeline-era-years">Real Madrid youth → Deportivo · 2000-Jan 2007</div>
           </div>
           <p>A Real Madrid youth product who could not force his way past the first-team full-backs of the Galáctico era, Arbeloa dropped down to Castilla, then left altogether for Deportivo La Coruña in 2006. He lasted half a season in Galicia. That was all the time it took for Rafa Benítez, a coach with a famous appetite for positionally intelligent defenders, to spot him and bring him to Anfield in the January window.</p>
           <div class="timeline-facts">
@@ -357,7 +392,7 @@ body::before {
         <div class="timeline-era" data-era="liverpool">
           <div class="timeline-era-head">
             <div class="timeline-era-title">The Messi job at Camp Nou</div>
-            <div class="timeline-era-years">Liverpool · Jan 2007–2009</div>
+            <div class="timeline-era-years">Liverpool · Jan 2007-2009</div>
           </div>
           <p>His full Liverpool debut is the kind footballers dine out on for decades. February 2007, Champions League last 16, away at Barcelona, and Benítez hands the new right-back a start at left-back with one instruction: deal with the teenage Lionel Messi. He did. Liverpool won 2-1 at Camp Nou and went through, and Arbeloa never looked like a January punt again. He made 98 appearances in two and a half seasons, reached the 2007 Champions League final, and was first-choice right-back in the 2008/09 side that pushed Manchester United to the wire and finished second. When Glen Johnson arrived in 2009, Madrid came calling, and he went home.</p>
           <div class="timeline-facts">
@@ -369,7 +404,7 @@ body::before {
         <div class="timeline-era" data-era="madrid">
           <div class="timeline-era-head">
             <div class="timeline-era-title">Seven seasons, 238 games, La Décima</div>
-            <div class="timeline-era-years">Real Madrid · 2009–2016</div>
+            <div class="timeline-era-years">Real Madrid · 2009-2016</div>
           </div>
           <p>Back at the Bernabéu, Arbeloa became the connective tissue of a great side: never the star, always the professional, trusted by Mourinho and Ancelotti alike on either flank of the back four. Across 238 appearances he collected two Champions Leagues, a league title, two Copas del Rey, a Club World Cup and both Super Cups. He was the dressing-room enforcer of the Mourinho years, a player teammates described as the first to defend the group and the last to seek the credit. He left in 2016 with a guard of honour's worth of medals.</p>
           <div class="timeline-facts">
@@ -381,7 +416,7 @@ body::before {
         <div class="timeline-era" data-era="spain">
           <div class="timeline-era-head">
             <div class="timeline-era-title">The golden generation's right-back</div>
-            <div class="timeline-era-years">Spain · 2008–2013 · 56 caps</div>
+            <div class="timeline-era-years">Spain · 2008-2013 · 56 caps</div>
           </div>
           <p>Arbeloa's international career is the part that still startles people who remember him as a solid club full-back: 56 caps across the greatest international cycle any nation has produced. He was in the squads that won Euro 2008, the 2010 World Cup and Euro 2012, a starter at the 2012 tournament as Spain retained the title. Three major honours, zero defeats in finals, and a contact book containing the entire golden generation. The Xabi Alonso friendship, forged at Anfield and in those Spain camps, runs all the way into his coaching story.</p>
           <div class="timeline-facts">
@@ -392,7 +427,7 @@ body::before {
         <div class="timeline-era" data-era="end">
           <div class="timeline-era-head">
             <div class="timeline-era-title">A quiet London goodbye</div>
-            <div class="timeline-era-years">West Ham · 2016–17 · retired June 2017</div>
+            <div class="timeline-era-years">West Ham · 2016-17 · retired June 2017</div>
           </div>
           <p>The final chapter was played out a few miles east of the Cottage. Arbeloa signed for West Ham on deadline day in August 2016, made four competitive appearances, was released at the end of the season and retired in June 2017, aged 34. An anticlimax as playing careers go, but a useful footnote now: he has lived and worked in London before, and his last act as a player was in the league he is about to coach in.</p>
           <div class="timeline-facts">
@@ -447,13 +482,13 @@ body::before {
     </div>
 
     <div class="record-block">
-      <div class="record-label">Castilla record under Arbeloa · 23 matches · 2025/26</div>
-      <div class="record-bar" id="castilla-bar">
-        <div class="record-seg w" data-width="52.2">W12</div>
-        <div class="record-seg d" data-width="13.0">D3</div>
-        <div class="record-seg l" data-width="34.8">L8</div>
+      <div class="record-label">Full senior managerial record · 51 matches · 2025/26</div>
+      <div class="record-bar" id="career-bar">
+        <div class="record-seg w" data-width="58.8">W30</div>
+        <div class="record-seg d" data-width="9.8">D5</div>
+        <div class="record-seg l" data-width="31.4">L16</div>
       </div>
-      <div class="record-foot">Fourth in Primera Federación when promoted to the first team · per Transfermarkt</div>
+      <div class="record-foot">Real Madrid first team W18 D2 L8 (28) · Castilla W12 D3 L8 (23) · per Transfermarkt and SofaScore</div>
     </div>
 
     <p>The first-team spell deserves an honest reading, because both the case for and the case against Arbeloa live inside the same six months. It began as badly as a Real Madrid tenure can begin: a Copa del Rey elimination away to second-tier Albacete in his very first match. It steadied. In Europe, his side came through a Champions League knockout tie against Benfica before Bayern Munich ended the run in the quarter-finals. In the league, Madrid finished second, eight points behind Barcelona, a gap that was largely inherited but is the kind of detail that does not get itemised on a Bernabéu season review.</p>
@@ -503,6 +538,55 @@ body::before {
     </div>
 
     <p>The shorthand, then: a possession team with a vertical streak, organised pressure, and attacking full-backs. If that sounds like a continuation of what the Cottage has watched for five years rather than a revolution, that is the point, and almost certainly part of why the club is talking to him.</p>
+
+    <p>That is the view from the Castilla tape. For a read on the actual first team through a Fulham lens, the tactical account The Cottage Tactico went through Arbeloa's Real Madrid frame by frame and reached a similar conclusion, with sharper detail on which of our players the system would and would not suit.</p>
+
+    <div class="scout">
+      <div class="scout-head">
+        <div class="scout-avatar">CT</div>
+        <div class="scout-id">
+          <div class="scout-name">The Cottage Tactico</div>
+          <div class="scout-handle"><a href="https://x.com/CottageTactico" target="_blank" rel="noopener">@CottageTactico</a></div>
+        </div>
+        <div class="scout-tag">Tactical thread</div>
+      </div>
+
+      <p>On the ball, the account found Arbeloa's Real "fluid, rotating constantly," fond of snappy close-quarters interplay (it points to Harry Wilson's goal against Palace as the Fulham equivalent) that should suit a technical squad. In the final third the side built rotating wide triangles, "very similar to Marco Silva," then overloaded the ball side and left a man holding width to switch away from the congestion.</p>
+
+      <div class="scout-cols">
+        <div class="scout-col on">
+          <h4>On the ball · fits the Cottage</h4>
+          <ul>
+            <li>Build-up reads as variants of Silva's 4-3-3: full-backs vacate wide or invert, letting midfield technicians drop into the space outside the press. Flagged as a role that "would really suit Alex Iwobi."</li>
+            <li>Berge splitting the centre-backs in build-up mirrors what Tchouaméni does for Real, and Fulham's defenders are already used to that flexible, press-baiting shape.</li>
+            <li>Comfortable across a narrow 4-4-2 and a 4-3-3, with a situational back five when a game asks for it, much as Fulham have done this season.</li>
+          </ul>
+        </div>
+        <div class="scout-col off">
+          <h4>Off the ball · the questions</h4>
+          <ul>
+            <li>The block is a 4-4-2, but a wide forward (Vinícius for Real, "surely Kevin for us") pushes up alongside the striker as a transition outlet rather than dropping in as a number ten.</li>
+            <li>Real pressed far more from that base than Silva's Fulham did, but the press looked inconsistent, with the first jump not always backed up by the rest of the eleven.</li>
+            <li>When the press broke, big space opened between the lines. Beyond Lukić, "a better presser than screener," the account is not sure Fulham have a six to protect it.</li>
+          </ul>
+        </div>
+      </div>
+
+      <p>The same aggression carried a warning. Real's high line invited danger as well as control. Bassey, the account reckons, is built to cover that ground in a hurry when possession turns over, but it worries that Andersen "would be an accident waiting to happen" behind a line set this high.</p>
+
+      <div class="fit-grid">
+        <div class="fit"><div class="fit-badge yes">✓</div><div class="fit-text"><b>Alex Iwobi</b><span>Technician dropping into the space full-backs vacate. Clear fit.</span></div></div>
+        <div class="fit"><div class="fit-badge yes">✓</div><div class="fit-text"><b>Kevin</b><span>Wide forward pushed up as the transition outlet off the 4-4-2.</span></div></div>
+        <div class="fit"><div class="fit-badge yes">✓</div><div class="fit-text"><b>Sander Berge</b><span>Splits the centre-backs in build-up, the Tchouaméni role.</span></div></div>
+        <div class="fit"><div class="fit-badge yes">✓</div><div class="fit-text"><b>Calvin Bassey</b><span>Recovery pace to cover the space behind an aggressive line.</span></div></div>
+        <div class="fit"><div class="fit-badge watch">!</div><div class="fit-text"><b>Saša Lukić</b><span>The nearest thing to a screening six, but more presser than shield.</span></div></div>
+        <div class="fit"><div class="fit-badge risk">✕</div><div class="fit-text"><b>Joachim Andersen</b><span>Exposed by the high line: the account's stated worry.</span></div></div>
+      </div>
+
+      <div class="scout-verdict">
+        Its conclusion lands close to ours. A club in Fulham's tier has to gamble early on coaches headed for the top, the same logic that made McKenna appealing, and Arbeloa shows on-ball tendencies that fit the squad with a real chance the club has spotted a gem early. The risk is the rest: an unproven manager learning his craft in a league "increasingly defined by freakish physicality," with hints that his ideal system never fully took at Real because the egos would not buy in. How he adapts off the ball is the thing that decides it. <em>We do not know what we are getting, which is both exciting and terrifying.</em>
+      </div>
+    </div>
   </section>
 
   <hr class="rule">
@@ -531,7 +615,7 @@ body::before {
       <div class="brief-row">
         <div class="brief-icon maybe">?</div>
         <div class="brief-ask">Proven at senior level</div>
-        <div class="brief-evidence">Twenty-three third-tier matches and six months of Real Madrid, ending trophyless: second in La Liga, a Champions League quarter-final, and that Albacete night. Real evidence, tiny sample.</div>
+        <div class="brief-evidence">Fifty-one senior games across Castilla and Real Madrid's first team (W30 D5 L16), ending trophyless: second in La Liga, a Champions League quarter-final, and that Albacete night. Real evidence, still a small sample.</div>
       </div>
       <div class="brief-row">
         <div class="brief-icon no">✕</div>
@@ -634,7 +718,7 @@ body::before {
 
   <div class="sources">
     <div class="sources-label">Sources &amp; reporting · 14 June 2026</div>
-    <p>Fulham talks reported by David Ornstein in The Athletic (10 June 2026, syndicated via <a href="https://sports.yahoo.com/articles/fulham-hold-talks-alvaro-arbeloa-060500349.html" target="_blank" rel="noopener">Yahoo Sports</a> and <a href="https://tribuna.com/en/news/2026-06-10-fulham-hold-talks-with-alvaro-arbeloa-over-becoming-next-head-coach-ornstein/" target="_blank" rel="noopener">Tribuna</a>), with shortlist context from <a href="https://www.goal.com/en-au/lists/premier-league-news-fulham-alvaro-arbeloa-talks-ruben-amorim-shortlist/blt33ae38ed220d8411" target="_blank" rel="noopener">Goal</a>. Playing career and honours per <a href="https://www.realmadrid.com/en-US/news/football/first-team/latest-news/arbeloa-cumple-43-anos-17-01-2026" target="_blank" rel="noopener">Real Madrid's official profile</a>, <a href="https://www.liverpoolfc.com/news/first-team/286040-7-alvaro-arbeloa-january-2007" target="_blank" rel="noopener">Liverpool FC</a> and <a href="https://www.lfchistory.net/players/1177" target="_blank" rel="noopener">LFChistory</a>; the Camp Nou Messi assignment per <a href="https://www.givemesport.com/1464377-bolo-zenden-says-rafa-benitez-played-arbeloa-leftback-to-mark-lionel-messi-in-2007-cl/" target="_blank" rel="noopener">GiveMeSport</a>. Coaching record per Real Madrid, Transfermarkt (Castilla, W12 D3 L8 from 23) and <a href="https://ca.sports.yahoo.com/news/alvaro-arbeloa-coaching-career-real-191306216.html" target="_blank" rel="noopener">Yahoo's coaching career timeline</a>. First-team appointment per <a href="https://www.espn.com/soccer/story/_/id/47590541/real-madrid-end-coaching-contract-xabi-alonso-mutual-agreement" target="_blank" rel="noopener">ESPN</a>; tenure detail and quotes per <a href="https://www.realmadrid.com/en-US/news/football/first-team/press-conference/rueda-de-prensa-de-arbeloa-pre-real-madrid-alaves-j33-liga-20-04-2026" target="_blank" rel="noopener">Real Madrid press conferences</a>, <a href="https://www.espn.com/soccer/story/_/id/48539458/alvaro-arbeloa-laliga-refs-easier-real-madrid-win-champions-league" target="_blank" rel="noopener">ESPN</a> and AP's departure coverage. Tactical reading informed by Managing Madrid's Arbeloa profile and Castilla season coverage. The Fulham XI used on the tactics board is from our own Fulham 2-0 Newcastle report. At publication Fulham have made no official announcement; this piece will be updated when they do.</p>
+    <p>Fulham talks reported by David Ornstein in The Athletic (10 June 2026, syndicated via <a href="https://sports.yahoo.com/articles/fulham-hold-talks-alvaro-arbeloa-060500349.html" target="_blank" rel="noopener">Yahoo Sports</a> and <a href="https://tribuna.com/en/news/2026-06-10-fulham-hold-talks-with-alvaro-arbeloa-over-becoming-next-head-coach-ornstein/" target="_blank" rel="noopener">Tribuna</a>), with shortlist context from <a href="https://www.goal.com/en-au/lists/premier-league-news-fulham-alvaro-arbeloa-talks-ruben-amorim-shortlist/blt33ae38ed220d8411" target="_blank" rel="noopener">Goal</a>. Playing career and honours per <a href="https://www.realmadrid.com/en-US/news/football/first-team/latest-news/arbeloa-cumple-43-anos-17-01-2026" target="_blank" rel="noopener">Real Madrid's official profile</a>, <a href="https://www.liverpoolfc.com/news/first-team/286040-7-alvaro-arbeloa-january-2007" target="_blank" rel="noopener">Liverpool FC</a> and <a href="https://www.lfchistory.net/players/1177" target="_blank" rel="noopener">LFChistory</a>; the Camp Nou Messi assignment per <a href="https://www.givemesport.com/1464377-bolo-zenden-says-rafa-benitez-played-arbeloa-leftback-to-mark-lionel-messi-in-2007-cl/" target="_blank" rel="noopener">GiveMeSport</a>. Full senior coaching record (51 games, W30 D5 L16: Real Madrid first team W18 D2 L8 from 28, Castilla W12 D3 L8 from 23) per <a href="https://www.transfermarkt.us/alvaro-arbeloa/profil/trainer/87908" target="_blank" rel="noopener">Transfermarkt</a>, <a href="https://www.sofascore.com/news/official-arbeloa-leaves-real-madrid" target="_blank" rel="noopener">SofaScore</a> and <a href="https://ca.sports.yahoo.com/news/alvaro-arbeloa-coaching-career-real-191306216.html" target="_blank" rel="noopener">Yahoo's coaching career timeline</a>. First-team appointment per <a href="https://www.espn.com/soccer/story/_/id/47590541/real-madrid-end-coaching-contract-xabi-alonso-mutual-agreement" target="_blank" rel="noopener">ESPN</a>; tenure detail and quotes per <a href="https://www.realmadrid.com/en-US/news/football/first-team/press-conference/rueda-de-prensa-de-arbeloa-pre-real-madrid-alaves-j33-liga-20-04-2026" target="_blank" rel="noopener">Real Madrid press conferences</a>, <a href="https://www.espn.com/soccer/story/_/id/48539458/alvaro-arbeloa-laliga-refs-easier-real-madrid-win-champions-league" target="_blank" rel="noopener">ESPN</a> and AP's departure coverage. Tactical reading informed by Managing Madrid's Arbeloa profile and Castilla season coverage, with the first-team scouting and squad-fit verdicts drawn from <a href="https://x.com/CottageTactico" target="_blank" rel="noopener">The Cottage Tactico (@CottageTactico)</a> on X. The Fulham XI used on the tactics board is from our own Fulham 2-0 Newcastle report. At publication Fulham have made no official announcement; this piece will be updated when they do.</p>
   </div>
 
 </div>
@@ -665,7 +749,7 @@ body::before {
   segs.forEach(s => s.addEventListener('click', () => showEra(s.dataset.era)));
 
   /* ---------- Castilla record bar (animate on view) ---------- */
-  const bar = document.getElementById('castilla-bar');
+  const bar = document.getElementById('career-bar');
   if (bar && 'IntersectionObserver' in window) {
     const obs = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
