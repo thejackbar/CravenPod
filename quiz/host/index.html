@@ -49,6 +49,54 @@
   .team-row .team-name-in { flex: 0 0 180px; padding: 8px 11px; border-radius: 8px; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-edge); color: var(--ink); font-family: 'Inter Tight', sans-serif; }
   .team-row .team-name-in:focus { outline: none; border-color: var(--accent); }
   .team-row .tlink { flex: 1; min-width: 160px; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; color: var(--ink-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qscore { margin-top: 18px; border-top: 1px solid var(--glass-edge); padding-top: 16px; }
+  .qs-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 0; border-top: 1px dashed var(--glass-edge); }
+  .qs-row:first-of-type { border-top: none; }
+  .qs-name { flex: 0 0 130px; display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
+  .qs-name span.nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qs-step { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--glass-edge-strong); background: var(--glass-strong); color: var(--ink); font-size: 1.2rem; font-weight: 700; cursor: pointer; display: grid; place-items: center; }
+  .qs-step:hover { border-color: var(--accent); }
+  .qs-val { width: 34px; text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 1.2rem; font-weight: 700; }
+  .qs-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+  .qs-chip { min-width: 28px; height: 28px; padding: 0 7px; border-radius: 7px; border: 1px solid var(--glass-edge); background: var(--glass); color: var(--ink-soft); font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; cursor: pointer; }
+  .qs-chip:hover { border-color: var(--accent); color: #fff; }
+  .qs-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .qs-tot { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--ink-mute); white-space: nowrap; }
+  .qs-tot b { color: var(--gold); font-size: 1.05rem; }
+
+  /* ---- single-screen layout ---- */
+  body.host { height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+  .site-head { flex: 0 0 auto; padding: 10px 24px; }
+  .ctrl-bar { flex: 0 0 auto; }
+  #schemaBanner { flex: 0 0 auto; padding: 0 22px; }
+  #schemaBanner:empty { display: none; }
+  .host-main { flex: 1 1 auto; min-height: 0; padding: 16px 22px; width: 100%; max-width: 1320px; margin: 0 auto; }
+  .host-grid { height: 100%; display: grid; grid-template-columns: 1.3fr 0.9fr; gap: 18px; min-height: 0; align-items: stretch; }
+  #stagePanel { display: flex; flex-direction: column; min-height: 0; padding: 18px 20px; }
+  .stage-top { flex: 0 0 auto; }
+  .qa-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-top: 12px; padding-right: 6px; }
+  .qa-scroll .qrow { padding: 11px 0; }
+  #qsFooter { flex: 0 0 auto; }
+  #qsFooter .qscore { margin-top: 12px; }
+  .subs-col { display: flex; flex-direction: column; min-height: 0; }
+  .subs-col .subs-head { flex: 0 0 auto; margin-bottom: 10px; }
+  #subs { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 6px; }
+  .qa-scroll::-webkit-scrollbar, #subs::-webkit-scrollbar { width: 8px; }
+  .qa-scroll::-webkit-scrollbar-thumb, #subs::-webkit-scrollbar-thumb { background: var(--glass-edge-strong); border-radius: 8px; }
+
+  /* ---- setup drawer ---- */
+  .drawer-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(4,5,12,0.6); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+  .drawer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; max-height: 86vh; overflow-y: auto;
+    background: rgba(12,15,30,0.97); border-top: 1px solid var(--glass-edge-strong); border-radius: 22px 22px 0 0;
+    box-shadow: 0 -30px 80px -20px rgba(0,0,0,0.7); transform: translateY(100%); transition: transform 0.26s ease;
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); padding: 22px 26px 30px; }
+  .drawer.open { transform: translateY(0); }
+  .drawer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; position: sticky; top: -22px; background: rgba(12,15,30,0.97); padding-top: 4px; }
+  .drawer-head h3 { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.3rem; }
+  .setup-btn { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); background: var(--glass-strong); border: 1px solid var(--glass-edge-strong); padding: 8px 14px; border-radius: var(--r-pill); cursor: pointer; }
+  .setup-btn:hover { border-color: var(--accent); color: #fff; }
+  @media (max-width: 960px){ .host-grid { grid-template-columns: 1fr; grid-auto-rows: minmax(0, 1fr); } body.host { overflow: auto; height: auto; } .host-main { min-height: 0; } }
 </style>
 </head>
 <body class="host">
@@ -71,6 +119,7 @@
     <span class="subtitle">/ Control Room</span>
   </a>
   <div class="head-nav">
+    <button class="setup-btn" id="setupBtn">⚙ Teams &amp; scoreboard</button>
     <a href="/quiz/screen/" target="_blank">Open big screen ↗</a>
     <span id="conn" class="pill is-off"><span class="led"></span> connecting…</span>
   </div>
@@ -81,26 +130,33 @@
   <div class="row" id="actions"></div>
 </div>
 
-<main class="wrap" style="max-width:1240px">
-  <div id="schemaBanner"></div>
+<div id="schemaBanner"></div>
+
+<main class="host-main">
   <div class="host-grid">
-    <!-- current stage Q + A / interactive panel -->
-    <div class="card" style="padding:22px" id="stagePanel"></div>
+    <!-- current stage Q + A / interactive panel + quick score -->
+    <div class="card" id="stagePanel"></div>
 
     <!-- live submissions -->
-    <div>
-      <div class="row spread" style="margin-bottom:12px">
+    <div class="subs-col">
+      <div class="subs-head row spread">
         <div class="kicker" style="margin:0"><span class="dot"></span> Live answers in</div>
         <button class="btn btn-sm btn-ghost" id="copyBtn">Copy ⧉</button>
       </div>
       <div id="subs"></div>
     </div>
   </div>
+</main>
 
-  <hr class="sep">
+<!-- setup drawer: teams + full scoreboard + resets (open only when needed) -->
+<div class="drawer-backdrop" id="setupBackdrop"></div>
+<div class="drawer" id="setupDrawer">
+  <div class="drawer-head">
+    <h3>Teams &amp; scoreboard</h3>
+    <button class="btn btn-sm btn-ghost" id="setupClose">Close ✕</button>
+  </div>
 
-  <!-- teams -->
-  <div class="card" style="padding:22px">
+  <div class="card" style="padding:20px;margin-bottom:18px">
     <div class="row spread" style="margin-bottom:14px">
       <div class="kicker" style="margin:0"><span class="dot"></span> Teams — add, rename, remove, and grab each team's link</div>
       <button class="btn btn-sm" id="addTeamBtn">+ Add team</button>
@@ -108,22 +164,18 @@
     <div id="teamsList" class="stack"></div>
   </div>
 
-  <hr class="sep">
-
-  <!-- scoring grid -->
-  <div class="card" style="padding:22px">
+  <div class="card" style="padding:20px">
     <div class="row spread" style="margin-bottom:14px">
-      <div class="kicker" style="margin:0"><span class="dot"></span> Scoreboard — enter points in any cell</div>
+      <div class="kicker" style="margin:0"><span class="dot"></span> Full scoreboard — enter points in any cell</div>
+      <div class="row" style="gap:10px">
+        <button class="btn btn-sm" id="resetScoresBtn">↺ Reset scores &amp; restart</button>
+        <button class="btn btn-sm btn-danger" id="resetBtn">Reset everything (incl. teams)</button>
+      </div>
     </div>
     <div style="overflow-x:auto"><table class="scoreboard grade" id="grade"></table></div>
+    <div class="row" style="margin-top:12px"><span class="mono muted" style="font-size:11px">Quiz ID: <span id="qid"></span></span></div>
   </div>
-
-  <hr class="sep">
-  <div class="row spread">
-    <span class="mono muted" style="font-size:11px">Quiz ID: <span id="qid"></span></span>
-    <button class="btn btn-sm btn-danger" id="resetBtn">Reset entire game</button>
-  </div>
-</main>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -236,27 +288,69 @@
   function renderStage() {
     const sid = state.stage_id;
     const panel = $('#stagePanel');
-    if (sid === 'intro') { panel.innerHTML = info('Intro screen is up', 'Teams see a holding screen. Hit “Next ▸” to open Round One.'); return; }
-    if (sid === 'finale') { panel.innerHTML = info('Finale is up', 'The big screen is showing final standings. Nice one.'); return; }
+    if (sid === 'intro') { panel.innerHTML = `<div style="margin:auto 0">${info('Intro screen is up', 'Teams see a holding screen. Hit “Next ▸” to open Round One.')}</div>`; return; }
+    if (sid === 'finale') { panel.innerHTML = `<div style="margin:auto 0">${info('Finale is up', 'The big screen is showing final standings. Nice one.')}</div>`; return; }
     const stage = Q.stage(sid);
     const isMG = stage.kind === 'minigame';
     const statusPill = stage.format === 'startingXI' || stage.format === 'whoami'
       ? '<span class="pill is-live"><span class="led"></span> live</span>'
       : (state.revealed ? '<span class="pill" style="border-color:var(--ok);color:var(--ok)">answers shown</span>' : '<span class="pill is-live"><span class="led"></span> teams answering</span>');
     panel.innerHTML = `
-      <div class="stage-head">
-        <span class="stage-tag ${isMG ? 'mg' : ''}">${R.esc(stage.label)}</span>${statusPill}
+      <div class="stage-top">
+        <div class="stage-head">
+          <span class="stage-tag ${isMG ? 'mg' : ''}">${R.esc(stage.label)}</span>${statusPill}
+        </div>
+        <h2 class="stage-title" style="font-size:1.4rem">${R.esc(stage.title)}</h2>
+        ${stage.instructions ? `<div class="stage-instructions" style="margin-top:8px;font-size:0.86rem">${R.esc(stage.instructions)}</div>` : ''}
+        ${stage.context ? `<div class="pill" style="margin-top:10px">${R.esc(stage.context)}</div>` : ''}
       </div>
-      <h2 class="stage-title" style="font-size:1.5rem">${R.esc(stage.title)}</h2>
-      ${stage.instructions ? `<div class="stage-instructions">${R.esc(stage.instructions)}</div>` : ''}
-      ${stage.context ? `<div class="pill" style="margin-top:12px">${R.esc(stage.context)}</div>` : ''}
-      <div id="qa" style="margin-top:14px"></div>`;
+      <div id="qa" class="qa-scroll"></div>
+      <div id="qsFooter"></div>`;
     const qa = $('#qa');
-    if (stage.format === 'startingXI') { renderXI(stage, qa); return; }
-    if (stage.format === 'whoami') { renderWai(stage, qa); return; }
-    qa.classList.add('revealed');
-    qa.innerHTML = R.stageHTML(stage, { clueStep: 999 });
-    R.applyReveal(qa.querySelector('.stage-render'), stage, ANS[sid]);
+    if (stage.format === 'startingXI') { renderXI(stage, qa); }
+    else if (stage.format === 'whoami') { renderWai(stage, qa); }
+    else {
+      qa.classList.add('revealed');
+      qa.innerHTML = R.stageHTML(stage, { clueStep: 999 });
+      R.applyReveal(qa.querySelector('.stage-render'), stage, ANS[sid]);
+    }
+    refreshQuickScore();
+  }
+  function refreshQuickScore() {
+    const qf = $('#qsFooter'); if (!qf) return;
+    const stage = Q.stage(state.stage_id); if (!stage) { qf.innerHTML = ''; return; }
+    if (stage.format === 'whoami') {
+      qf.innerHTML = `<div class="qscore"><div class="kicker" style="margin:0"><span class="dot"></span> Scored automatically by the buzzers · totals in the drawer</div></div>`;
+      return;
+    }
+    qf.innerHTML = quickScoreHTML(stage);
+    wireQuickScore(stage, qf);
+  }
+
+  /* ---------- quick-score the current round ---------- */
+  function quickScoreHTML(stage) {
+    const totals = Q.totals(scores, teams);
+    const chips = [0, 1, 2, 3, 4, 5];
+    const rows = TL().map((t) => {
+      const row = scores.find((s) => s.stage_id === stage.id && s.team_id === t.id);
+      const v = row && row.points != null ? Number(row.points) : 0;
+      return `<div class="qs-row" data-team="${t.id}">
+        <span class="qs-name"><span class="score-dot" style="width:11px;height:11px;background:${t.accent}"></span><span class="nm">${R.esc(t.name)}</span></span>
+        <button class="qs-step" data-step="-1">−</button>
+        <span class="qs-val">${v}</span>
+        <button class="qs-step" data-step="1">+</button>
+        <span class="qs-chips">${chips.map((c) => `<button class="qs-chip ${c === v ? 'on' : ''}" data-set="${c}">${c}</button>`).join('')}</span>
+        <span class="qs-tot">total <b>${totals[t.id] || 0}</b></span>
+      </div>`;
+    }).join('');
+    return `<div class="qscore"><div class="kicker" style="margin-bottom:6px"><span class="dot"></span> Score this round — totals update live</div>${rows}</div>`;
+  }
+  function wireQuickScore(stage, root) {
+    root.querySelectorAll('.qs-row').forEach((rowEl) => {
+      const team = rowEl.dataset.team;
+      rowEl.querySelectorAll('[data-step]').forEach((b) => b.onclick = () => addScore(stage.id, team, parseInt(b.dataset.step, 10)));
+      rowEl.querySelectorAll('[data-set]').forEach((b) => b.onclick = () => Q.setScore(stage.id, team, parseInt(b.dataset.set, 10)));
+    });
   }
   function info(t, s) { return `<div class="kicker"><span class="dot"></span> Control</div><h2 class="stage-title" style="font-size:1.5rem;margin-bottom:6px">${R.esc(t)}</h2><p class="muted">${R.esc(s)}</p>`; }
 
@@ -460,12 +554,25 @@
     $('#grade').querySelectorAll('tr[data-row]').forEach((tr) => tr.classList.toggle('cur', tr.dataset.row === state.stage_id));
   }
 
+  /* ---------- setup drawer ---------- */
+  function openDrawer(o) {
+    $('#setupDrawer').classList.toggle('open', o);
+    $('#setupBackdrop').classList.toggle('open', o);
+  }
+
   /* ---------- boot ---------- */
   function boot() {
     $('#copyBtn').onclick = copyAnswers;
+    $('#setupBtn').onclick = () => openDrawer(true);
+    $('#setupClose').onclick = () => openDrawer(false);
+    $('#setupBackdrop').onclick = () => openDrawer(false);
     $('#addTeamBtn').onclick = () => { const list = TL(); Q.createTeam('Team ' + (list.length + 1), (list.reduce((m, t) => Math.max(m, t.ord), -1) + 1)); };
+    $('#resetScoresBtn').onclick = () => {
+      if (!confirm('Reset all scores, answers and progress back to the start? Your teams will be kept.')) return;
+      Q.resetScores().then(() => toast('Scores cleared — back to the start', 'ok'));
+    };
     $('#resetBtn').onclick = () => {
-      if (!confirm('Wipe ALL answers, scores, team names and progress for this game? This cannot be undone.')) return;
+      if (!confirm('Wipe EVERYTHING — answers, scores, teams and progress? This cannot be undone.')) return;
       Q.resetAll().then(() => { toast('Game reset'); goTo('intro'); });
     };
     // check the DB has the v2 schema; if not, warn + still run in degraded mode
@@ -486,7 +593,7 @@
     });
     Q.onAnswers((rows) => { answers = rows; renderSubs(); });
     Q.onTeams((rows) => { teams = rows; renderTeams(); renderSubs(); renderStage(); fillGrade(); });
-    Q.onScores((rows) => { scores = rows; fillGrade(); });
+    Q.onScores((rows) => { scores = rows; fillGrade(); refreshQuickScore(); });
     Q.onBuzz((rows) => { buzzes = rows; if (Q.stage(state.stage_id) && Q.stage(state.stage_id).format === 'whoami') renderStage(); });
   }
 })();

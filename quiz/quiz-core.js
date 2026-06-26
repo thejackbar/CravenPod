@@ -190,6 +190,15 @@
       await sb.from(t).delete().eq('quiz_id', QID);
     }
   }
+  // Wipe scores/answers/progress and return to the intro, but KEEP the teams.
+  async function resetScores() {
+    if (!sb) return;
+    const cur = await getState();
+    for (const t of ['quiz_answers', 'quiz_scores', 'quiz_reveal', 'quiz_buzz']) {
+      await sb.from(t).delete().eq('quiz_id', QID);
+    }
+    await setState({ stage_id: 'intro', revealed: false, clue_step: 0, extra: { teamsManaged: !!(cur.extra && cur.extra.teamsManaged) } });
+  }
 
   // Reports which v2 schema bits are missing so the Control Room can prompt a
   // re-run of supabase-setup.sql. Also primes `caps` so writes adapt immediately.
@@ -317,7 +326,7 @@
     // buzz
     buzzIn, setBuzzStatus, getBuzzes, clearBuzzes,
     // admin
-    resetAll, decodeAnswers, checkSchema,
+    resetAll, resetScores, decodeAnswers, checkSchema,
     // live
     onState, onTeams, onAnswers, onScores, onBuzz, onReveal,
     // helpers
