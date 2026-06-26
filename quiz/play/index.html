@@ -56,17 +56,14 @@
   const $ = (s, r) => (r || document).querySelector(s);
 
   // --- which team am I? ------------------------------------------------
+  // Accepts ?team=1 (→ team1), ?team=team1, or any team id the host created.
   const params = new URLSearchParams(location.search);
-  let raw = (params.get('team') || '').toLowerCase().replace('team', '');
-  const teamId = /^[123]$/.test(raw) ? 'team' + raw : null;
-
-  if (!teamId) { renderChooser(); return; }
-  const teamDef = cfg.TEAMS.find((t) => t.id === teamId);
-  document.documentElement.style.setProperty('--team', teamDef.accent);
+  const rawParam = (params.get('team') || '').trim();
+  const teamId = !rawParam ? null : (/^\d+$/.test(rawParam) ? 'team' + rawParam : rawParam);
 
   // --- state -----------------------------------------------------------
-  let state = { stage_id: 'intro', revealed: false, clue_step: 0 };
-  let teams = [], scores = [];
+  let state = { stage_id: 'intro', revealed: false, clue_step: 0, extra: {} };
+  let teams = [], scores = [], buzzes = [];
   const drafts = {};            // stageId -> {key:val}
   const serverAnswers = {};     // stageId -> payload
   const submittedStages = {};   // stageId -> bool (sticky once the team submits)
@@ -75,7 +72,10 @@
   let saveTimer = null;
   let presenceCount = 1;
 
+  if (!teamId) { bootChooser(); return; }
+
   const NAME_LS = 'craven-quiz-name-' + cfg.QUIZ_ID + '-' + teamId;
+  const myAccent = () => Q.teamAccent(teamId, teams);
 
   // --- toast -----------------------------------------------------------
   function toast(msg, kind) {
@@ -87,15 +87,16 @@
   // --- identity bar ----------------------------------------------------
   function myName() {
     const fromServer = teams.find((r) => r.team_id === teamId);
-    if (fromServer && fromServer.name) return fromServer.name;
-    try { return localStorage.getItem(NAME_LS) || teamDef.defaultName; } catch (e) { return teamDef.defaultName; }
+    if (fromServer && fromServer.name && fromServer.name.trim()) return fromServer.name.trim();
+    try { const ls = localStorage.getItem(NAME_LS); if (ls) return ls; } catch (e) {}
+    return Q.teamName(teamId, teams);
   }
   function renderIdentity() {
     const name = myName();
     $('#identity').innerHTML =
       `<div class="row spread">
         <div class="row" style="gap:10px">
-          <span class="score-dot" style="width:14px;height:14px;background:${teamDef.accent}"></span>
+          <span class="score-dot" style="width:14px;height:14px;background:${myAccent()}"></span>
           <div>
             <div class="mono muted" style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase">You are playing as</div>
             <div style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.3rem" id="nameShow">${R.esc(name)}</div>
@@ -119,8 +120,13 @@
   // --- main render -----------------------------------------------------
   function render() {
     const sid = state.stage_id;
-    const key = sid + '|' + state.revealed + '|' + state.clue_step;
-    // avoid clobbering typing unless something actually changed
+    const stage = Q.stage(sid);
+    // For Who Am I we re-render on clue/active/buzz changes; everywhere else we
+    // dedupe on stage+reveal so a teammate's open text fields aren't clobbered.
+    let key = sid + '|' + state.revealed;
+    if (stage && stage.format === 'whoami') {
+      key += '|' + JSON.stringify((state.extra || {}).wai || {}) + '|' + buzzSig();
+    }
     if (key === lastRenderKey) return;
     lastRenderKey = key;
     const host = $('#stage');
@@ -138,10 +144,14 @@
       renderScoreboard();
       return;
     }
-
-    const stage = Q.stage(sid);
     if (!stage) { host.innerHTML = waiting('Stand by', 'Loading the next round…'); return; }
+    if (stage.format === 'whoami') { renderBuzz(stage); return; }
+    renderSheet(stage);
+  }
 
+  function renderSheet(stage) {
+    const sid = stage.id;
+    const host = $('#stage');
     if (!drafts[sid]) drafts[sid] = Object.assign({}, serverAnswers[sid] || {});
     const values = drafts[sid];
     const isMG = stage.kind === 'minigame';
@@ -157,16 +167,18 @@
         ${stage.instructions ? `<div class="stage-instructions">${R.esc(stage.instructions)}</div>` : ''}
         ${stage.context ? `<div class="pill" style="margin-top:14px">${R.esc(stage.context)}</div>` : ''}
         ${stage.format === 'algebra' ? algebraView(stage) : ''}
-        ${stage.format === 'whoami' ? whoamiClues(stage) : ''}
 
         <div style="margin-top:22px" id="fields">${R.fieldsHTML(stage, values)}</div>
 
         ${revealed ? '' : '<p class="mono muted" style="font-size:10.5px;letter-spacing:0.05em;margin-top:14px">↻ Shared sheet — anything your teammates type appears here live, and answers save automatically.</p>'}
 
         <div class="row spread" style="margin-top:14px">
-          <button class="btn btn-primary" id="submitBtn" ${revealed ? 'disabled' : ''}>
-            ${revealed ? 'Submissions closed' : 'Submit answers ▸'}
-          </button>
+          <div class="row" style="gap:10px">
+            <button class="btn btn-primary" id="submitBtn" ${revealed ? 'disabled' : ''}>
+              ${revealed ? 'Submissions closed' : 'Submit answers ▸'}
+            </button>
+            ${revealed ? '' : '<button class="btn btn-sm btn-ghost" id="clearBtn">Clear</button>'}
+          </div>
           <span class="mono muted" id="saveState" style="font-size:11px"></span>
         </div>
         ${revealed ? '<div id="revealHost" style="margin-top:20px"></div>' : ''}
@@ -174,6 +186,64 @@
 
     wireFields(stage);
     if (revealed) showReveal(stage);
+  }
+
+  // --- Who Am I: buzz in ----------------------------------------------
+  function buzzSig() {
+    return buzzes.map((b) => b.player_idx + b.team_id + b.status).join(',');
+  }
+  function renderBuzz(stage) {
+    const host = $('#stage');
+    const w = (state.extra || {}).wai || { active: 0, level: [1, 0, 0], solvedBy: [null, null, null], names: [null, null, null] };
+    const a = w.active;
+    const allDone = w.solvedBy.every((x) => x != null);
+
+    const chips = stage.players.map((p, pi) => {
+      const solved = w.solvedBy[pi];
+      const cls = solved != null ? 'done' : (pi === a ? 'active' : 'up');
+      const sub = solved != null ? (solved !== 'skip' && solved === teamId ? 'you got it ✓' : (solved !== 'skip' ? R.esc(Q.teamName(solved, teams)) : 'revealed')) : (pi === a ? 'on now' : 'up next');
+      return `<div class="wa-chip ${cls}" style="min-width:0;flex:1"><div class="wcl" style="font-size:0.95rem">${R.esc(p.label)}</div><div class="wcs">${sub}</div></div>`;
+    }).join('');
+
+    let body;
+    if (allDone) {
+      body = `<div class="card" style="padding:22px;text-align:center"><div class="kicker" style="justify-content:center"><span class="dot"></span> Round complete</div>
+        <p class="muted">All three identified. Watch the screen for the scores.</p></div>`;
+    } else {
+      const p = stage.players[a]; const lvl = w.level[a] || 1; const pts = Math.max(1, 6 - lvl);
+      const clues = p.clues.map((c, ci) =>
+        `<div class="wa-clue ${ci < lvl ? 'shown' : ''}"><div class="wa-pts">${c.pts}pt${c.pts > 1 ? 's' : ''}</div><div>${ci < lvl ? R.esc(c.text) : '• • •'}</div></div>`).join('');
+      const inQ = buzzes.filter((b) => b.stage_id === stage.id && b.player_idx === a && b.status === 'in')
+        .sort((x, y) => new Date(x.created_at) - new Date(y.created_at));
+      const mine = buzzes.find((b) => b.stage_id === stage.id && b.player_idx === a && b.team_id === teamId);
+      let btn;
+      if (mine && mine.status === 'wrong') {
+        btn = `<button class="buzz-btn locked" disabled>✗ Locked out — wait for the next one</button>`;
+      } else if (mine && mine.status === 'in') {
+        const pos = inQ.findIndex((b) => b.team_id === teamId) + 1;
+        btn = `<button class="buzz-btn" disabled>${pos === 1 ? "You're FIRST — answer out loud!" : "You're in · #" + pos}</button>`;
+      } else {
+        btn = `<button class="buzz-btn" id="buzzBtn">BUZZ</button>`;
+      }
+      body = `<div class="card" style="padding:22px">
+        <div class="kicker"><span class="dot"></span> ${R.esc(p.label)} · ${pts} pts available</div>
+        <div class="whoami" style="margin-top:10px"><div class="wa-player active" style="border:none;background:none;padding:0">${clues}</div></div>
+        <div style="margin-top:18px">${btn}</div>
+        <p class="mono muted" style="font-size:10.5px;margin-top:10px;text-align:center">Buzz first, then say your answer to the quizmaster. Wrong answer locks you out of this one.</p>
+      </div>`;
+    }
+
+    host.innerHTML = `
+      <div class="card" style="padding:18px;margin-bottom:16px">
+        <div class="stage-head"><span class="stage-tag mg">${R.esc(stage.label)}</span></div>
+        <h2 class="stage-title" style="font-size:1.5rem">${R.esc(stage.title)}</h2>
+        ${stage.instructions ? `<div class="stage-instructions">${R.esc(stage.instructions)}</div>` : ''}
+        <div class="wa-chips" style="margin-top:14px;gap:8px">${chips}</div>
+      </div>
+      ${body}`;
+
+    const bb = $('#buzzBtn');
+    if (bb) bb.onclick = () => { Q.buzzIn(stage.id, a, teamId); bb.disabled = true; bb.textContent = 'Buzzing…'; };
   }
 
   function waiting(title, sub) {
@@ -188,17 +258,6 @@
   function algebraView(stage) {
     return `<div class="algebra" style="margin-top:18px">${stage.equation.map((l) =>
       `<div class="alg-line"><div class="alg-op">${R.esc(l.op)}</div><div class="alg-txt">${R.esc(l.line)}</div></div>`).join('')}</div>`;
-  }
-  function whoamiClues(stage) {
-    let flat = 0;
-    const players = stage.players.map((p) => {
-      const clues = p.clues.map((c) => {
-        const shown = flat++ < state.clue_step;
-        return `<div class="wa-clue ${shown ? 'shown' : ''}"><div class="wa-pts">${c.pts}pt${c.pts > 1 ? 's' : ''}</div><div>${shown ? R.esc(c.text) : '• • •'}</div></div>`;
-      }).join('');
-      return `<div class="wa-player"><h4>${R.esc(p.label)}</h4>${clues}</div>`;
-    }).join('');
-    return `<div class="whoami" style="margin-top:18px">${players}</div>`;
   }
 
   // --- field wiring + autosave ----------------------------------------
@@ -219,6 +278,20 @@
       autosave(stage, true);
       toast('Answers sent to the quizmaster ✓', 'ok');
     };
+    const clr = $('#clearBtn');
+    if (clr) clr.onclick = () => clearMine(stage);
+  }
+  function clearMine(stage) {
+    if (!confirm('Clear your team’s answers for this round?')) return;
+    drafts[stage.id] = {};
+    serverAnswers[stage.id] = {};
+    submittedStages[stage.id] = false;
+    Q.clearAnswers(stage.id, teamId);
+    const fieldsEl = $('#fields');
+    if (fieldsEl) fieldsEl.querySelectorAll('.qfield').forEach((el) => { el.value = ''; });
+    const s = $('#saveState'); if (s) s.textContent = 'cleared';
+    const b = $('#submitBtn'); if (b && !state.revealed) b.textContent = 'Submit answers ▸';
+    toast('Your answers were cleared', 'ok');
   }
   function autosave(stage, submitted) {
     if (submitted) submittedStages[stage.id] = true;
@@ -268,8 +341,8 @@
 
   // --- scoreboard ------------------------------------------------------
   function renderScoreboard() {
-    const totals = Q.totals(scores);
-    const ranked = cfg.TEAMS.map((t) => ({ id: t.id, name: Q.teamName(t.id, teams), accent: t.accent, pts: totals[t.id] || 0 }))
+    const totals = Q.totals(scores, teams);
+    const ranked = Q.teamList(teams).map((t) => ({ id: t.id, name: t.name, accent: t.accent, pts: totals[t.id] || 0 }))
       .sort((a, b) => b.pts - a.pts);
     $('#scoreboard').innerHTML = '<tbody>' + ranked.map((t, i) =>
       `<tr ${t.id === teamId ? 'style="background:rgba(255,255,255,0.04)"' : ''}>
@@ -279,18 +352,23 @@
       </tr>`).join('') + '</tbody>';
   }
 
-  // --- chooser (no/invalid team) --------------------------------------
+  // --- chooser (no team in the URL) -----------------------------------
+  function bootChooser() {
+    Q.onTeams((rows) => { teams = rows; renderChooser(); });
+    renderChooser();
+  }
   function renderChooser() {
+    const list = Q.teamList(teams);
     document.querySelector('main').innerHTML =
       `<div class="card" style="padding:30px;text-align:center;max-width:520px;margin:0 auto">
         <div class="kicker" style="justify-content:center"><span class="dot"></span> Team Room</div>
         <h1 class="display" style="font-size:2rem;margin:8px 0">Which team are you?</h1>
         <p class="muted" style="margin-bottom:20px">Pick your team to open your answer sheet. (Your quizmaster will normally send you a direct link.)</p>
         <div class="stack">
-          ${cfg.TEAMS.map((t, i) => `<a class="btn btn-block" style="border-color:${t.accent}" href="?team=${i + 1}">${R.esc(t.defaultName)}</a>`).join('')}
+          ${list.map((t) => `<a class="btn btn-block" style="border-color:${t.accent}" href="?team=${encodeURIComponent(t.id)}">${R.esc(t.name)}</a>`).join('')}
         </div>
       </div>`;
-    $('#conn') && ($('#conn').style.display = 'none');
+    const c = $('#conn'); if (c) c.style.display = 'none';
   }
 
   // --- boot ------------------------------------------------------------
@@ -308,8 +386,12 @@
   }
   Q.onTeams((rows) => { teams = rows; renderIdentity(); renderScoreboard(); });
   Q.onScores((rows) => { scores = rows; renderScoreboard(); });
+  Q.onBuzz((rows) => { buzzes = rows; if (Q.stage(state.stage_id) && Q.stage(state.stage_id).format === 'whoami') render(); });
   Q.onAnswers((rows) => {
-    rows.filter((r) => r.team_id === teamId).forEach((r) => {
+    const mine = rows.filter((r) => r.team_id === teamId);
+    // reflect deletions (a teammate or I cleared the sheet) by emptying stages with no row
+    Object.keys(serverAnswers).forEach((k) => { if (!mine.find((r) => r.stage_id === k)) serverAnswers[k] = {}; });
+    mine.forEach((r) => {
       serverAnswers[r.stage_id] = r.payload || {};
       if (r.submitted) submittedStages[r.stage_id] = true;
       if (!drafts[r.stage_id]) drafts[r.stage_id] = Object.assign({}, r.payload || {});

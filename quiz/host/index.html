@@ -45,6 +45,10 @@
   .grade tr.totals td { border-top: 2px solid var(--glass-edge-strong); font-weight: 700; }
   .grade .tot { font-family: 'JetBrains Mono', monospace; color: var(--gold); font-size: 1.1rem; }
   @media (max-width: 900px){ .host-grid { grid-template-columns: 1fr; } }
+  .team-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--glass-edge); border-radius: var(--r-md); background: var(--glass); }
+  .team-row .team-name-in { flex: 0 0 180px; padding: 8px 11px; border-radius: 8px; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-edge); color: var(--ink); font-family: 'Inter Tight', sans-serif; }
+  .team-row .team-name-in:focus { outline: none; border-color: var(--accent); }
+  .team-row .tlink { flex: 1; min-width: 160px; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; color: var(--ink-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
 <body class="host">
@@ -79,7 +83,7 @@
 
 <main class="wrap" style="max-width:1240px">
   <div class="host-grid">
-    <!-- current stage Q + A -->
+    <!-- current stage Q + A / interactive panel -->
     <div class="card" style="padding:22px" id="stagePanel"></div>
 
     <!-- live submissions -->
@@ -90,6 +94,17 @@
       </div>
       <div id="subs"></div>
     </div>
+  </div>
+
+  <hr class="sep">
+
+  <!-- teams -->
+  <div class="card" style="padding:22px">
+    <div class="row spread" style="margin-bottom:14px">
+      <div class="kicker" style="margin:0"><span class="dot"></span> Teams — add, rename, remove, and grab each team's link</div>
+      <button class="btn btn-sm" id="addTeamBtn">+ Add team</button>
+    </div>
+    <div id="teamsList" class="stack"></div>
   </div>
 
   <hr class="sep">
@@ -127,10 +142,13 @@
   const stageIds = flow.filter((id) => id !== 'intro' && id !== 'finale');
   $('#qid').textContent = cfg.QUIZ_ID;
 
-  let state = { stage_id: 'intro', revealed: false, clue_step: 0 };
-  let answers = [], teams = [], scores = [];
-  let gradeBuilt = false;
+  let state = { stage_id: 'intro', revealed: false, clue_step: 0, extra: {} };
+  let answers = [], teams = [], scores = [], buzzes = [];
+  let gradeTeamsKey = '';
 
+  const TL = () => Q.teamList(teams);                 // live ordered team list
+  const tName = (id) => Q.teamName(id, teams);
+  const tAccent = (id) => Q.teamAccent(id, teams);
   function toast(m, k) { const t = $('#toast'); t.textContent = m; t.className = 'toast show ' + (k || ''); clearTimeout(t._t); t._t = setTimeout(() => t.className = 'toast', 2200); }
 
   /* ---------- passcode gate ---------- */
@@ -144,27 +162,39 @@
   $('#pass').addEventListener('keydown', (e) => { if (e.key === 'Enter') tryPass(); });
   try { if (sessionStorage.getItem(UNLOCK) === '1') unlock(); } catch (e) {}
 
+  /* ---------- state helpers ---------- */
+  const extra = () => state.extra || {};
+  function writeExtra(obj) { Q.setState({ extra: Object.assign({}, extra(), obj) }); }
+  function addScore(stage_id, team_id, delta) {
+    const cur = scores.find((s) => s.stage_id === stage_id && s.team_id === team_id);
+    Q.setScore(stage_id, team_id, (cur ? Number(cur.points || 0) : 0) + delta);
+  }
+
   /* ---------- flow navigation ---------- */
   function curIndex() { return Math.max(0, flow.indexOf(state.stage_id)); }
-  function goTo(id) { Q.setState({ stage_id: id, revealed: false, clue_step: 0 }); }
+  function goTo(id) {
+    const st = Q.stage(id);
+    const patch = { stage_id: id, revealed: false, clue_step: 0, extra: {} };
+    if (st && st.format === 'startingXI' && ANS[id]) {
+      patch.extra = { xi: { f: { shape: ANS[id].fulham.shape, names: {} }, c: { shape: ANS[id].chelsea.shape, names: {} }, subs: null } };
+    } else if (st && st.format === 'whoami') {
+      patch.extra = { wai: { active: 0, level: [1, 0, 0], solvedBy: [null, null, null], names: [null, null, null] } };
+      Q.clearBuzzes(id);
+    }
+    Q.setState(patch);
+  }
   function prev() { const i = curIndex(); if (i > 0) goTo(flow[i - 1]); }
   function next() { const i = curIndex(); if (i < flow.length - 1) goTo(flow[i + 1]); }
   function reveal() {
-    const sid = state.stage_id;
+    const sid = state.stage_id; const st = Q.stage(sid);
+    if (st && (st.format === 'startingXI' || st.format === 'whoami')) return;  // handled in panel
     if (ANS[sid]) Q.publishReveal(sid, ANS[sid]);
     Q.setState({ revealed: true });
     toast('Answers revealed', 'ok');
   }
   function hide() { Q.setState({ revealed: false }); }
-  function clue(delta) {
-    const stage = Q.stage(state.stage_id);
-    if (!stage || stage.format !== 'whoami') return;
-    const max = stage.players.reduce((n, p) => n + p.clues.length, 0);
-    const v = Math.min(max, Math.max(0, (state.clue_step || 0) + delta));
-    Q.setState({ clue_step: v });
-  }
 
-  /* ---------- render: stepper + actions ---------- */
+  /* ---------- stepper + actions ---------- */
   function renderStepper() {
     const ci = curIndex();
     $('#stepper').innerHTML = flow.map((id, i) => {
@@ -176,19 +206,13 @@
     }).join('');
     $('#stepper').querySelectorAll('.step').forEach((el) => el.onclick = () => goTo(el.dataset.id));
   }
-
   function renderActions() {
     const sid = state.stage_id;
     const stage = Q.stage(sid);
     const i = curIndex();
+    const interactive = stage && (stage.format === 'startingXI' || stage.format === 'whoami');
     let html = `<button class="btn btn-sm btn-ghost" id="bPrev" ${i === 0 ? 'disabled' : ''}>◀ Prev</button>`;
-    if (stage) {
-      if (stage.format === 'whoami') {
-        const max = stage.players.reduce((n, p) => n + p.clues.length, 0);
-        html += `<button class="btn btn-sm" id="bClueP">− clue</button>
-                 <span class="pill"><span class="led" style="background:var(--gold)"></span> clue ${state.clue_step}/${max}</span>
-                 <button class="btn btn-sm" id="bClueN">clue +</button>`;
-      }
+    if (stage && !interactive) {
       html += state.revealed
         ? `<button class="btn btn-sm btn-ghost" id="bHide">Hide answers</button>`
         : `<button class="btn btn-sm btn-gold" id="bReveal">Reveal answers ▾</button>`;
@@ -198,11 +222,9 @@
     $('#bPrev').onclick = prev; $('#bNext').onclick = next;
     if ($('#bReveal')) $('#bReveal').onclick = reveal;
     if ($('#bHide')) $('#bHide').onclick = hide;
-    if ($('#bClueP')) $('#bClueP').onclick = () => clue(-1);
-    if ($('#bClueN')) $('#bClueN').onclick = () => clue(1);
   }
 
-  /* ---------- render: current stage panel (Q + A) ---------- */
+  /* ---------- current stage panel ---------- */
   function renderStage() {
     const sid = state.stage_id;
     const panel = $('#stagePanel');
@@ -210,38 +232,155 @@
     if (sid === 'finale') { panel.innerHTML = info('Finale is up', 'The big screen is showing final standings. Nice one.'); return; }
     const stage = Q.stage(sid);
     const isMG = stage.kind === 'minigame';
+    const statusPill = stage.format === 'startingXI' || stage.format === 'whoami'
+      ? '<span class="pill is-live"><span class="led"></span> live</span>'
+      : (state.revealed ? '<span class="pill" style="border-color:var(--ok);color:var(--ok)">answers shown</span>' : '<span class="pill is-live"><span class="led"></span> teams answering</span>');
     panel.innerHTML = `
       <div class="stage-head">
-        <span class="stage-tag ${isMG ? 'mg' : ''}">${R.esc(stage.label)}</span>
-        ${state.revealed ? '<span class="pill" style="border-color:var(--ok);color:var(--ok)">answers shown</span>' : '<span class="pill is-live"><span class="led"></span> teams answering</span>'}
+        <span class="stage-tag ${isMG ? 'mg' : ''}">${R.esc(stage.label)}</span>${statusPill}
       </div>
       <h2 class="stage-title" style="font-size:1.5rem">${R.esc(stage.title)}</h2>
       ${stage.instructions ? `<div class="stage-instructions">${R.esc(stage.instructions)}</div>` : ''}
       ${stage.context ? `<div class="pill" style="margin-top:12px">${R.esc(stage.context)}</div>` : ''}
-      <div id="qa" class="revealed" style="margin-top:14px"></div>`;
+      <div id="qa" style="margin-top:14px"></div>`;
     const qa = $('#qa');
-    qa.innerHTML = R.stageHTML(stage, { clueStep: 999 });   // host always sees all clues
+    if (stage.format === 'startingXI') { renderXI(stage, qa); return; }
+    if (stage.format === 'whoami') { renderWai(stage, qa); return; }
+    qa.classList.add('revealed');
+    qa.innerHTML = R.stageHTML(stage, { clueStep: 999 });
     R.applyReveal(qa.querySelector('.stage-render'), stage, ANS[sid]);
   }
   function info(t, s) { return `<div class="kicker"><span class="dot"></span> Control</div><h2 class="stage-title" style="font-size:1.5rem;margin-bottom:6px">${R.esc(t)}</h2><p class="muted">${R.esc(s)}</p>`; }
 
-  /* ---------- render: live submissions ---------- */
+  /* ---------- Starting XI: click to reveal ---------- */
+  function renderXI(stage, qa) {
+    const xi = extra().xi || {};
+    qa.innerHTML = `<p class="mono muted" style="font-size:11px;margin-bottom:10px">Click a player to reveal them on the big screen.</p>` + R.xiHostHTML(ANS[stage.id], xi);
+    qa.querySelectorAll('[data-xikey]').forEach((el) => el.onclick = () => toggleXi(stage, el.dataset.xikey));
+    const subs = qa.querySelector('[data-xisubs]'); if (subs) subs.onclick = () => toggleSubs(stage);
+    const all = qa.querySelector('[data-xiall]'); if (all) all.onclick = () => setAllXi(stage, true);
+    const none = qa.querySelector('[data-xinone]'); if (none) none.onclick = () => setAllXi(stage, false);
+  }
+  function baseXi(stage) {
+    const cur = extra().xi || {};
+    return {
+      f: { shape: ANS[stage.id].fulham.shape, names: Object.assign({}, cur.f && cur.f.names) },
+      c: { shape: ANS[stage.id].chelsea.shape, names: Object.assign({}, cur.c && cur.c.names) },
+      subs: cur.subs != null ? cur.subs : null,
+    };
+  }
+  function toggleXi(stage, key) {
+    const [side, iStr] = key.split(':'); const i = +iStr;
+    const xi = baseXi(stage);
+    const name = ANS[stage.id][side === 'f' ? 'fulham' : 'chelsea'].xi[i];
+    if (xi[side].names[i] != null) delete xi[side].names[i]; else xi[side].names[i] = name;
+    writeExtra({ xi });
+  }
+  function toggleSubs(stage) { const xi = baseXi(stage); xi.subs = xi.subs != null ? null : ANS[stage.id].subs; writeExtra({ xi }); }
+  function setAllXi(stage, on) {
+    const xi = baseXi(stage);
+    ['f', 'c'].forEach((s) => {
+      const arr = ANS[stage.id][s === 'f' ? 'fulham' : 'chelsea'].xi;
+      xi[s].names = {};
+      if (on) arr.forEach((n, i) => { xi[s].names[i] = n; });
+    });
+    xi.subs = on ? ANS[stage.id].subs : null;
+    writeExtra({ xi });
+  }
+
+  /* ---------- Who Am I: clue ladder + buzz-in ---------- */
+  function getWai(stage) {
+    const w = extra().wai;
+    if (w && w.level) return w;
+    return { active: 0, level: stage.players.map((_, i) => i === 0 ? 1 : 0), solvedBy: stage.players.map(() => null), names: stage.players.map(() => null) };
+  }
+  function renderWai(stage, qa) {
+    const w = getWai(stage);
+    const cards = stage.players.map((p, pi) => {
+      const solved = w.solvedBy[pi];
+      const lvl = w.level[pi] || 0;
+      const isActive = pi === w.active && solved == null;
+      const cls = solved != null ? '' : (isActive ? 'active' : 'dim');
+      const clues = p.clues.map((c, ci) =>
+        `<div class="wa-clue ${ci < lvl ? 'shown' : ''}"><div class="wa-pts">${c.pts}pt${c.pts > 1 ? 's' : ''}</div><div>${R.esc(c.text)}</div></div>`).join('');
+      let badge;
+      if (solved && solved !== 'skip') badge = `<span class="wa-reveal" style="display:inline;color:var(--ok)">${R.esc(ANS[stage.id][pi])} ✓ ${R.esc(tName(solved))}</span>`;
+      else if (solved === 'skip') badge = `<span class="wa-reveal" style="display:inline">${R.esc(ANS[stage.id][pi])} · revealed</span>`;
+      else badge = `<span class="wa-reveal" style="display:inline;color:var(--gold)">answer: ${R.esc(ANS[stage.id][pi])}</span>`;
+      return `<div class="wa-player ${cls}" data-player="${pi}"><h4><span>${R.esc(p.label)}</span>${badge}</h4>${clues}${isActive ? activeControls(stage, pi, lvl) : ''}</div>`;
+    }).join('');
+    qa.innerHTML = `<div class="whoami">${cards}</div>`;
+    wireWai(stage, qa);
+  }
+  function activeControls(stage, pi, lvl) {
+    const pts = Math.max(1, 6 - lvl);
+    const list = buzzes.filter((b) => b.stage_id === stage.id && b.player_idx === pi)
+      .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    const inQ = list.filter((b) => b.status === 'in');
+    const locked = list.filter((b) => b.status === 'wrong');
+    const q = inQ.map((b, idx) =>
+      `<div class="buzz-item ${idx === 0 ? 'first' : ''}"><span class="pos">${idx + 1}</span><span class="nm">${R.esc(tName(b.team_id))}</span>
+        <button class="btn btn-sm btn-gold" data-correct="${b.team_id}">Correct +${pts}</button>
+        <button class="btn btn-sm btn-danger" data-wrong="${b.team_id}">Wrong</button></div>`).join('');
+    const lockedHtml = locked.map((b) =>
+      `<div class="buzz-item wrong"><span class="pos">✗</span><span class="nm">${R.esc(tName(b.team_id))} — locked out</span></div>`).join('');
+    return `<div style="margin-top:12px">
+      <div class="row" style="gap:8px">
+        <button class="btn btn-sm btn-gold" data-nextclue="${pi}" ${lvl >= 5 ? 'disabled' : ''}>Show next clue${lvl < 5 ? ' (then ' + Math.max(1, 6 - (lvl + 1)) + 'pts)' : ''}</button>
+        <button class="btn btn-sm btn-ghost" data-revealp="${pi}">Reveal answer · 0 pts</button>
+        <span class="pill"><span class="led" style="background:var(--gold)"></span> ${pts} pts available</span>
+      </div>
+      <div class="buzz-q">${q || '<span class="muted mono" style="font-size:11px">No buzzes yet — waiting for a team to buzz in…</span>'}${lockedHtml}</div>
+    </div>`;
+  }
+  function wireWai(stage, qa) {
+    qa.querySelectorAll('[data-nextclue]').forEach((el) => el.onclick = () => nextClue(stage, +el.dataset.nextclue));
+    qa.querySelectorAll('[data-revealp]').forEach((el) => el.onclick = () => revealPlayer(stage, +el.dataset.revealp));
+    qa.querySelectorAll('[data-correct]').forEach((el) => el.onclick = () => markCorrect(stage, el.dataset.correct));
+    qa.querySelectorAll('[data-wrong]').forEach((el) => el.onclick = () => Q.setBuzzStatus(stage.id, currentActive(stage), el.dataset.wrong, 'wrong'));
+  }
+  function currentActive(stage) { return getWai(stage).active; }
+  function nextClue(stage, pi) {
+    const w = clone(getWai(stage)); w.level[pi] = Math.min(5, (w.level[pi] || 0) + 1); writeExtra({ wai: w });
+  }
+  function advance(w, stage) {
+    let n = -1;
+    for (let i = 0; i < stage.players.length; i++) if (w.solvedBy[i] == null) { n = i; break; }
+    if (n >= 0) { w.active = n; if (!w.level[n]) w.level[n] = 1; }
+    return w;
+  }
+  function revealPlayer(stage, pi) {
+    const w = clone(getWai(stage));
+    w.names[pi] = ANS[stage.id][pi]; w.solvedBy[pi] = 'skip';
+    advance(w, stage); writeExtra({ wai: w }); Q.clearBuzzes(stage.id, pi);
+  }
+  function markCorrect(stage, team_id) {
+    const w = clone(getWai(stage)); const pi = w.active;
+    const pts = Math.max(1, 6 - (w.level[pi] || 1));
+    addScore(stage.id, team_id, pts);
+    w.names[pi] = ANS[stage.id][pi]; w.solvedBy[pi] = team_id;
+    advance(w, stage); writeExtra({ wai: w }); Q.clearBuzzes(stage.id, pi);
+    toast(tName(team_id) + ' +' + pts, 'ok');
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  /* ---------- live submissions ---------- */
   function renderSubs() {
     const sid = state.stage_id;
     const stage = Q.stage(sid);
     const host = $('#subs');
     if (!stage) { host.innerHTML = '<p class="muted">No round open.</p>'; return; }
+    if (stage.format === 'whoami') { host.innerHTML = '<p class="muted">This round is played live on the buzzers — no written answers.</p>'; return; }
     const defs = R.inputDefs(stage);
-    host.innerHTML = cfg.TEAMS.map((t) => {
+    host.innerHTML = TL().map((t) => {
       const row = answers.find((a) => a.stage_id === sid && a.team_id === t.id);
-      const name = Q.teamName(t.id, teams);
       let status = '<span class="stat none">no answer</span>';
       if (row) status = row.submitted ? '<span class="stat in">submitted ✓</span>' : '<span class="stat draft">typing…</span>';
       const body = row && row.payload
         ? defs.map((d) => `<div class="sub-ans"><span class="k">${R.esc(d.label)}</span><br>${R.esc(row.payload[d.key] || '—')}</div>`).join('')
         : '<div class="sub-ans muted">Waiting…</div>';
       return `<div class="sub-card">
-        <div class="hd"><span class="tn"><span class="score-dot" style="width:11px;height:11px;background:${t.accent}"></span>${R.esc(name)}</span>${status}</div>
+        <div class="hd"><span class="tn"><span class="score-dot" style="width:11px;height:11px;background:${t.accent}"></span>${R.esc(t.name)}</span>${status}</div>
         ${body}</div>`;
     }).join('');
   }
@@ -250,25 +389,48 @@
     if (!stage) return;
     const defs = R.inputDefs(stage);
     let txt = stage.label + ' — ' + stage.title + '\n\n';
-    cfg.TEAMS.forEach((t) => {
+    TL().forEach((t) => {
       const row = answers.find((a) => a.stage_id === sid && a.team_id === t.id);
-      txt += '• ' + Q.teamName(t.id, teams) + (row && row.submitted ? '' : ' (not submitted)') + '\n';
+      txt += '• ' + t.name + (row && row.submitted ? '' : ' (not submitted)') + '\n';
       defs.forEach((d) => { txt += '   ' + d.label + ': ' + ((row && row.payload && row.payload[d.key]) || '—') + '\n'; });
       txt += '\n';
     });
     navigator.clipboard.writeText(txt).then(() => toast('Answers copied', 'ok'), () => toast('Copy failed', 'err'));
   }
 
-  /* ---------- render: scoring grid ---------- */
+  /* ---------- teams panel ---------- */
+  function renderTeams() {
+    const list = TL();
+    $('#teamsList').innerHTML = list.map((t) => {
+      const url = location.origin + '/quiz/play/?team=' + t.id;
+      return `<div class="team-row" data-id="${t.id}">
+        <span class="score-dot" style="width:14px;height:14px;background:${t.accent}"></span>
+        <input class="team-name-in" data-id="${t.id}" value="${R.esc(t.name)}">
+        <code class="tlink">${url}</code>
+        <button class="btn btn-sm" data-copy="${url}">Copy link</button>
+        <button class="btn btn-sm btn-danger" data-remove="${t.id}">Remove</button>
+      </div>`;
+    }).join('');
+    $('#teamsList').querySelectorAll('.team-name-in').forEach((el) => {
+      el.addEventListener('change', () => Q.setTeamName(el.dataset.id, el.value.trim()));
+    });
+    $('#teamsList').querySelectorAll('[data-copy]').forEach((el) =>
+      el.onclick = () => navigator.clipboard.writeText(el.dataset.copy).then(() => toast('Link copied', 'ok')));
+    $('#teamsList').querySelectorAll('[data-remove]').forEach((el) =>
+      el.onclick = () => { if (confirm('Remove this team and all its answers/scores?')) Q.removeTeam(el.dataset.remove); });
+  }
+
+  /* ---------- scoring grid ---------- */
   function buildGrade() {
-    const head = `<thead><tr><th>Round</th>${cfg.TEAMS.map((t) => `<th>${R.esc(Q.teamName(t.id, teams))}</th>`).join('')}</tr></thead>`;
+    const list = TL();
+    gradeTeamsKey = list.map((t) => t.id + ':' + t.name).join('|');
+    const head = `<thead><tr><th>Round</th>${list.map((t) => `<th>${R.esc(t.name)}</th>`).join('')}</tr></thead>`;
     const rows = stageIds.map((sid) => {
       const st = Q.stage(sid);
-      const cells = cfg.TEAMS.map((t) =>
-        `<td><input type="text" inputmode="decimal" data-stage="${sid}" data-team="${t.id}"></td>`).join('');
+      const cells = list.map((t) => `<td><input type="text" inputmode="decimal" data-stage="${sid}" data-team="${t.id}"></td>`).join('');
       return `<tr data-row="${sid}"><td>${R.esc((st.kind === 'minigame' ? '◆ ' : '') + st.label)}<br><span class="mono muted" style="font-size:10px">${R.esc(st.title)}</span></td>${cells}</tr>`;
     }).join('');
-    const totals = `<tr class="totals"><td>Total</td>${cfg.TEAMS.map((t) => `<td class="tot" data-tot="${t.id}">0</td>`).join('')}</tr>`;
+    const totals = `<tr class="totals"><td>Total</td>${list.map((t) => `<td class="tot" data-tot="${t.id}">0</td>`).join('')}</tr>`;
     $('#grade').innerHTML = head + '<tbody>' + rows + totals + '</tbody>';
     $('#grade').querySelectorAll('input').forEach((el) => {
       el.addEventListener('change', () => {
@@ -276,28 +438,34 @@
         Q.setScore(el.dataset.stage, el.dataset.team, isNaN(v) ? 0 : v);
       });
     });
-    gradeBuilt = true;
   }
   function fillGrade() {
-    if (!gradeBuilt) buildGrade();
+    const key = TL().map((t) => t.id + ':' + t.name).join('|');
+    if (key !== gradeTeamsKey) buildGrade();
     $('#grade').querySelectorAll('input').forEach((el) => {
       if (el === document.activeElement) return;
       const row = scores.find((s) => s.stage_id === el.dataset.stage && s.team_id === el.dataset.team);
       el.value = row && row.points != null ? row.points : '';
     });
-    const totals = Q.totals(scores);
-    cfg.TEAMS.forEach((t) => { const c = $(`[data-tot="${t.id}"]`); if (c) c.textContent = totals[t.id] || 0; });
-    // highlight current row
+    const totals = Q.totals(scores, teams);
+    TL().forEach((t) => { const c = $(`[data-tot="${t.id}"]`); if (c) c.textContent = totals[t.id] || 0; });
     $('#grade').querySelectorAll('tr[data-row]').forEach((tr) => tr.classList.toggle('cur', tr.dataset.row === state.stage_id));
   }
 
   /* ---------- boot ---------- */
   function boot() {
     $('#copyBtn').onclick = copyAnswers;
+    $('#addTeamBtn').onclick = () => { const list = TL(); Q.createTeam('Team ' + (list.length + 1), (list.reduce((m, t) => Math.max(m, t.ord), -1) + 1)); };
     $('#resetBtn').onclick = () => {
       if (!confirm('Wipe ALL answers, scores, team names and progress for this game? This cannot be undone.')) return;
       Q.resetAll().then(() => { toast('Game reset'); goTo('intro'); });
     };
+    // one-time: make sure the default teams exist (without resurrecting removed ones)
+    Q.getState().then((s) => {
+      if (!(s.extra && s.extra.teamsManaged)) {
+        Q.seedDefaultTeams().then(() => Q.patchExtra({ teamsManaged: true }));
+      }
+    });
     Q.onState((s) => {
       state = s;
       $('#conn').className = Q.online ? 'pill is-live' : 'pill is-off';
@@ -305,8 +473,9 @@
       renderStepper(); renderActions(); renderStage(); renderSubs(); fillGrade();
     });
     Q.onAnswers((rows) => { answers = rows; renderSubs(); });
-    Q.onTeams((rows) => { teams = rows; if (gradeBuilt) { /* refresh headers */ buildGrade(); } renderSubs(); fillGrade(); });
+    Q.onTeams((rows) => { teams = rows; renderTeams(); renderSubs(); renderStage(); fillGrade(); });
     Q.onScores((rows) => { scores = rows; fillGrade(); });
+    Q.onBuzz((rows) => { buzzes = rows; if (Q.stage(state.stage_id) && Q.stage(state.stage_id).format === 'whoami') renderStage(); });
   }
 })();
 </script>

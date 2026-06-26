@@ -49,6 +49,22 @@
   .prow .ppt { font-family: 'JetBrains Mono', monospace; font-size: 2rem; color: var(--gold); }
   .prow.first { border-color: var(--gold); background: rgba(212,175,110,0.10); box-shadow: 0 0 50px -16px rgba(212,175,110,0.5); }
   .prow.first .rk { color: var(--gold); }
+
+  /* who am I — screen */
+  .wa-chips { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+  .wa-chip { padding: 12px 22px; border-radius: var(--r-md); border: 1px solid var(--glass-edge); background: var(--glass); min-width: 150px; }
+  .wa-chip .wcl { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.1rem; }
+  .wa-chip .wcs { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: var(--ink-mute); margin-top: 2px; }
+  .wa-chip.active { border-color: var(--accent); box-shadow: 0 0 28px -8px var(--accent-glow); }
+  .wa-chip.active .wcs { color: var(--accent); }
+  .wa-chip.done { border-color: rgba(110,232,154,0.4); background: rgba(110,232,154,0.08); }
+  .wa-chip.done .wcs { color: var(--ok); }
+  .wa-chip.up { opacity: 0.5; }
+  .buzz-flash {
+    margin-top: 18px; padding: 16px 24px; border-radius: var(--r-md); font-family: 'Bricolage Grotesque', sans-serif;
+    font-weight: 800; font-size: clamp(1.3rem, 2.6vw, 2rem); color: #1a1406; background: var(--gold);
+    box-shadow: 0 0 50px -12px rgba(212,175,110,0.7); animation: pop 0.3s ease;
+  }
 </style>
 </head>
 <body class="screen">
@@ -73,14 +89,25 @@
   const cfg = window.QUIZ_CONFIG;
   const $ = (s) => document.querySelector(s);
 
-  let state = { stage_id: 'intro', revealed: false, clue_step: 0 };
-  let teams = [], scores = [];
+  let state = { stage_id: 'intro', revealed: false, clue_step: 0, extra: {} };
+  let teams = [], scores = [], buzzes = [];
   let revealCache = {};
   let lastKey = '';
+  const tName = (id) => Q.teamName(id, teams);
+
+  function header(stage) {
+    const isMG = stage.kind === 'minigame';
+    return `<div class="screen-label ${isMG ? 'mg' : ''}">${R.esc(stage.label)}</div>
+      <div class="screen-title">${R.esc(stage.title)}</div>
+      <p class="screen-blurb">${R.esc(stage.blurb || '')}</p>
+      ${stage.instructions ? `<div class="stage-instructions instructions">${R.esc(stage.instructions)}</div>` : ''}
+      ${stage.context ? `<div class="pill" style="margin-top:14px">${R.esc(stage.context)}</div>` : ''}`;
+  }
 
   async function render() {
     const sid = state.stage_id;
-    const key = sid + '|' + state.revealed + '|' + state.clue_step;
+    const buzzSig = buzzes.map((b) => b.player_idx + b.team_id + b.status).join(',');
+    const key = sid + '|' + state.revealed + '|' + JSON.stringify(state.extra || {}) + '|' + buzzSig;
     if (key === lastKey) return;
     lastKey = key;
     const host = $('#stage');
@@ -89,7 +116,7 @@
       host.innerHTML = `<div style="text-align:center">
         <div class="screen-label">That's So Craven · 2025/26</div>
         <div class="screen-title">The Craven<br><em>Quiz</em></div>
-        <p class="screen-blurb" style="margin:14px auto 0">Five rounds, four mini games. Three teams. One Cottage.<br>We begin shortly…</p>
+        <p class="screen-blurb" style="margin:14px auto 0">Five rounds, four mini games, one Cottage.<br>We begin shortly…</p>
         <div style="margin-top:26px"><span class="pill is-live"><span class="led"></span> standing by</span></div>
       </div>`;
       return;
@@ -98,20 +125,17 @@
 
     const stage = Q.stage(sid);
     if (!stage) { host.innerHTML = '<div style="text-align:center" class="screen-title">Stand by…</div>'; return; }
-    const isMG = stage.kind === 'minigame';
 
-    host.innerHTML = `
-      <div class="screen-label ${isMG ? 'mg' : ''}">${R.esc(stage.label)}</div>
-      <div class="screen-title">${R.esc(stage.title)}</div>
-      <p class="screen-blurb">${R.esc(stage.blurb || '')}</p>
-      ${stage.instructions ? `<div class="stage-instructions instructions">${R.esc(stage.instructions)}</div>` : ''}
-      ${stage.context ? `<div class="pill" style="margin-top:14px">${R.esc(stage.context)}</div>` : ''}
-      <div id="render"></div>`;
+    if (stage.format === 'startingXI') {
+      host.innerHTML = header(stage) + `<div id="render">${R.xiScreenHTML((state.extra || {}).xi || {})}</div>`;
+      return;
+    }
+    if (stage.format === 'whoami') { renderWaiScreen(stage); return; }
 
+    host.innerHTML = header(stage) + '<div id="render"></div>';
     const rwrap = $('#render');
     rwrap.innerHTML = R.stageHTML(stage, { clueStep: state.clue_step });
     const renderEl = rwrap.querySelector('.stage-render');
-
     if (state.revealed) {
       let ans = revealCache[sid];
       if (!ans) { ans = await Q.getReveal(sid); if (ans) revealCache[sid] = ans; }
@@ -119,9 +143,41 @@
     }
   }
 
+  function renderWaiScreen(stage) {
+    const w = (state.extra || {}).wai || { active: 0, level: [1, 0, 0], solvedBy: [null, null, null], names: [null, null, null] };
+    const a = w.active;
+    const allDone = w.solvedBy.every((x) => x != null);
+    const chips = stage.players.map((p, pi) => {
+      const solved = w.solvedBy[pi]; const nm = w.names[pi];
+      const cls = solved != null ? 'done' : (pi === a ? 'active' : 'up');
+      const sub = solved != null ? (solved !== 'skip' ? (R.esc(nm) + ' ✓') : R.esc(nm)) : (pi === a ? 'on now' : 'up next');
+      return `<div class="wa-chip ${cls}"><div class="wcl">${R.esc(p.label)}</div><div class="wcs">${sub}</div></div>`;
+    }).join('');
+    let body;
+    if (allDone) {
+      body = `<div class="podium" style="margin-top:26px">${stage.players.map((p, pi) =>
+        `<div class="prow"><div class="rk">${pi + 1}</div><div class="pnm">${R.esc(w.names[pi] || '')}</div>
+          <div class="ppt" style="font-size:1.1rem">${w.solvedBy[pi] && w.solvedBy[pi] !== 'skip' ? R.esc(tName(w.solvedBy[pi])) : '—'}</div></div>`).join('')}</div>`;
+    } else {
+      const p = stage.players[a]; const lvl = w.level[a] || 1; const pts = Math.max(1, 6 - lvl);
+      const clues = p.clues.map((c, ci) =>
+        `<div class="wa-clue ${ci < lvl ? 'shown' : ''}" style="opacity:${ci < lvl ? 1 : 0.22}"><div class="wa-pts">${c.pts}pt${c.pts > 1 ? 's' : ''}</div><div>${ci < lvl ? R.esc(c.text) : '• • •'}</div></div>`).join('');
+      const inQ = buzzes.filter((b) => b.stage_id === stage.id && b.player_idx === a && b.status === 'in')
+        .sort((x, y) => new Date(x.created_at) - new Date(y.created_at));
+      const buzz = inQ.length
+        ? `<div class="buzz-flash">🔔 ${R.esc(tName(inQ[0].team_id))} buzzed first!</div>`
+        : `<div class="muted mono" style="margin-top:14px;letter-spacing:0.05em">${pts} points available · buzz in to answer</div>`;
+      body = `<div class="card" style="padding:24px;margin:18px auto 0;text-align:left;max-width:780px">
+        <div class="kicker"><span class="dot"></span> ${R.esc(p.label)}</div>
+        <div class="whoami"><div class="wa-player active" style="border:none;background:none;padding:0">${clues}</div></div>
+        ${buzz}</div>`;
+    }
+    $('#stage').innerHTML = `<div style="text-align:center">${header(stage)}<div class="wa-chips">${chips}</div>${body}</div>`;
+  }
+
   function renderFinale() {
-    const totals = Q.totals(scores);
-    const ranked = cfg.TEAMS.map((t) => ({ name: Q.teamName(t.id, teams), accent: t.accent, pts: totals[t.id] || 0 }))
+    const totals = Q.totals(scores, teams);
+    const ranked = Q.teamList(teams).map((t) => ({ name: t.name, accent: t.accent, pts: totals[t.id] || 0 }))
       .sort((a, b) => b.pts - a.pts);
     $('#stage').innerHTML = `<div style="text-align:center">
       <div class="screen-label">Full Time</div>
@@ -136,10 +192,10 @@
   }
 
   function renderScorebar() {
-    const totals = Q.totals(scores);
-    const ranked = cfg.TEAMS.map((t) => ({ name: Q.teamName(t.id, teams), accent: t.accent, pts: totals[t.id] || 0 }))
+    const totals = Q.totals(scores, teams);
+    const ranked = Q.teamList(teams).map((t) => ({ name: t.name, accent: t.accent, pts: totals[t.id] || 0 }))
       .sort((a, b) => b.pts - a.pts);
-    const lead = Math.max.apply(null, ranked.map((r) => r.pts));
+    const lead = Math.max.apply(null, ranked.map((r) => r.pts).concat([0]));
     $('#scorebar').innerHTML = ranked.map((t) =>
       `<div class="sb ${t.pts === lead && lead > 0 ? 'lead' : ''}">
         <span class="score-dot" style="width:11px;height:11px;background:${t.accent}"></span>
@@ -154,8 +210,9 @@
     revealCache = {};   // re-fetch reveal when state flips
     render();
   });
-  Q.onTeams((rows) => { teams = rows; renderScorebar(); if (state.stage_id === 'finale') renderFinale(); });
-  Q.onScores((rows) => { scores = rows; renderScorebar(); if (state.stage_id === 'finale') renderFinale(); });
+  Q.onTeams((rows) => { teams = rows; lastKey = ''; renderScorebar(); render(); });
+  Q.onScores((rows) => { scores = rows; renderScorebar(); if (state.stage_id === 'finale') { lastKey = ''; renderFinale(); } });
+  Q.onBuzz((rows) => { buzzes = rows; render(); });
 })();
 </script>
 </body>

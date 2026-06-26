@@ -24,14 +24,16 @@
 
   /* ---- low-level read/write -------------------------------------- */
 
-  const DEFAULT_STATE = { quiz_id: QID, stage_id: 'intro', revealed: false, clue_step: 0 };
+  const DEFAULT_STATE = { quiz_id: QID, stage_id: 'intro', revealed: false, clue_step: 0, extra: {} };
 
   async function getState() {
     if (!sb) return DEFAULT_STATE;
     const { data, error } = await sb.from('quiz_state')
       .select('*').eq('quiz_id', QID).maybeSingle();
     if (error) console.warn('[quiz] getState', error.message);
-    return data || DEFAULT_STATE;
+    if (!data) return DEFAULT_STATE;
+    if (data.extra == null) data.extra = {};
+    return data;
   }
 
   async function setState(patch) {
@@ -42,12 +44,19 @@
       stage_id: cur.stage_id,
       revealed: cur.revealed,
       clue_step: cur.clue_step || 0,
+      extra: cur.extra || {},
       ...patch,
       updated_at: nowISO(),
     };
     const { error } = await sb.from('quiz_state').upsert(row, { onConflict: 'quiz_id' });
     if (error) console.warn('[quiz] setState', error.message);
     return row;
+  }
+
+  // Merge a partial object into state.extra (host-only, so no write contention).
+  async function patchExtra(obj) {
+    const cur = await getState();
+    return setState({ extra: Object.assign({}, cur.extra || {}, obj) });
   }
 
   async function getTeams() {
@@ -60,6 +69,27 @@
     const { error } = await sb.from('quiz_teams')
       .upsert({ quiz_id: QID, team_id, name, updated_at: nowISO() }, { onConflict: 'quiz_id,team_id' });
     if (error) console.warn('[quiz] setTeamName', error.message);
+  }
+  // Create the config default teams once, without clobbering any already present.
+  async function seedDefaultTeams() {
+    if (!sb) return;
+    const rows = (cfg.TEAMS || []).map((t, i) => ({ quiz_id: QID, team_id: t.id, name: t.defaultName, ord: i, updated_at: nowISO() }));
+    if (!rows.length) return;
+    await sb.from('quiz_teams').upsert(rows, { onConflict: 'quiz_id,team_id', ignoreDuplicates: true });
+  }
+  async function createTeam(name, ord) {
+    if (!sb) return null;
+    const id = 'team_' + Math.random().toString(36).slice(2, 8);
+    await sb.from('quiz_teams').upsert(
+      { quiz_id: QID, team_id: id, name: name || '', ord: ord || 0, updated_at: nowISO() },
+      { onConflict: 'quiz_id,team_id' });
+    return id;
+  }
+  async function removeTeam(team_id) {
+    if (!sb) return;
+    for (const t of ['quiz_answers', 'quiz_scores', 'quiz_buzz', 'quiz_teams']) {
+      await sb.from(t).delete().eq('quiz_id', QID).eq('team_id', team_id);
+    }
   }
 
   async function getAnswers() {
@@ -74,6 +104,10 @@
     }, { onConflict: 'quiz_id,stage_id,team_id' });
     if (error) console.warn('[quiz] submitAnswers', error.message);
     return !error;
+  }
+  async function clearAnswers(stage_id, team_id) {
+    if (!sb) return;
+    await sb.from('quiz_answers').delete().eq('quiz_id', QID).eq('stage_id', stage_id).eq('team_id', team_id);
   }
 
   async function getScores() {
@@ -101,9 +135,38 @@
     return data ? data.answers : null;
   }
 
+  /* ---- buzz-in (Who Am I) ---------------------------------------- */
+
+  async function buzzIn(stage_id, player_idx, team_id) {
+    if (!sb) return;
+    // ignoreDuplicates so a team's first buzz (and any lockout) is preserved.
+    // created_at is left to the DB default now() so first-press ordering uses
+    // a single server clock rather than each device's clock.
+    await sb.from('quiz_buzz').upsert(
+      { quiz_id: QID, stage_id, player_idx, team_id, status: 'in' },
+      { onConflict: 'quiz_id,stage_id,player_idx,team_id', ignoreDuplicates: true });
+  }
+  async function setBuzzStatus(stage_id, player_idx, team_id, status) {
+    if (!sb) return;
+    await sb.from('quiz_buzz').upsert(
+      { quiz_id: QID, stage_id, player_idx, team_id, status },
+      { onConflict: 'quiz_id,stage_id,player_idx,team_id' });
+  }
+  async function getBuzzes() {
+    if (!sb) return [];
+    const { data } = await sb.from('quiz_buzz').select('*').eq('quiz_id', QID);
+    return data || [];
+  }
+  async function clearBuzzes(stage_id, player_idx) {
+    if (!sb) return;
+    let q = sb.from('quiz_buzz').delete().eq('quiz_id', QID).eq('stage_id', stage_id);
+    if (player_idx != null) q = q.eq('player_idx', player_idx);
+    await q;
+  }
+
   async function resetAll() {
     if (!sb) return;
-    for (const t of ['quiz_answers', 'quiz_scores', 'quiz_reveal', 'quiz_teams', 'quiz_state']) {
+    for (const t of ['quiz_answers', 'quiz_scores', 'quiz_reveal', 'quiz_buzz', 'quiz_teams', 'quiz_state']) {
       await sb.from(t).delete().eq('quiz_id', QID);
     }
   }
@@ -136,6 +199,7 @@
   const onTeams   = (cb) => live('quiz_teams',   getTeams,   cb);
   const onAnswers = (cb) => live('quiz_answers', getAnswers, cb);
   const onScores  = (cb) => live('quiz_scores',  getScores,  cb);
+  const onBuzz    = (cb) => live('quiz_buzz',    getBuzzes,  cb);
   const onReveal  = (cb) => live('quiz_reveal',
     async () => (await sb.from('quiz_reveal').select('*').eq('quiz_id', QID)).data || [], cb);
 
@@ -155,24 +219,43 @@
 
   /* ---- helpers --------------------------------------------------- */
 
-  function teamName(team_id, teamRows) {
-    const row = (teamRows || []).find((r) => r.team_id === team_id);
-    if (row && row.name && row.name.trim()) return row.name.trim();
-    const def = (cfg.TEAMS || []).find((t) => t.id === team_id);
-    return def ? def.defaultName : team_id;
+  const PALETTE = ['#ff3b67', '#6ec3d4', '#d4af6e', '#9d8bff', '#6ee89a', '#ff9f43', '#4dd0e1', '#f78fb3'];
+
+  // The live, ordered team list. Sourced from quiz_teams rows; falls back to
+  // the config defaults before any row exists. Colours come from the palette.
+  function teamList(teamRows) {
+    const rows = (teamRows || []).slice();
+    if (!rows.length) {
+      return (cfg.TEAMS || []).map((t, i) => ({
+        id: t.id, name: t.defaultName, accent: t.accent || PALETTE[i % PALETTE.length], ord: i,
+      }));
+    }
+    rows.sort((a, b) => ((a.ord ?? 0) - (b.ord ?? 0)) || String(a.team_id).localeCompare(String(b.team_id)));
+    return rows.map((r, i) => ({
+      id: r.team_id,
+      name: (r.name && r.name.trim()) ? r.name.trim() : ('Team ' + (i + 1)),
+      accent: PALETTE[(r.ord ?? i) % PALETTE.length],
+      ord: r.ord ?? i,
+    }));
   }
-  function teamAccent(team_id) {
-    const def = (cfg.TEAMS || []).find((t) => t.id === team_id);
-    return def ? def.accent : '#ff3b67';
+  function teamName(team_id, teamRows) {
+    const t = teamList(teamRows).find((x) => x.id === team_id);
+    if (t) return t.name;
+    const m = /^team_?(\d+)$/.exec(team_id || '');
+    return m ? ('Team ' + m[1]) : (team_id || 'Team');
+  }
+  function teamAccent(team_id, teamRows) {
+    const t = teamList(teamRows).find((x) => x.id === team_id);
+    return t ? t.accent : PALETTE[0];
   }
   function escapeHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
-  function totals(scoreRows) {
+  function totals(scoreRows, teamRows) {
     const t = {};
-    (cfg.TEAMS || []).forEach((tm) => { t[tm.id] = 0; });
+    teamList(teamRows).forEach((tm) => { t[tm.id] = 0; });
     (scoreRows || []).forEach((r) => {
       t[r.team_id] = (t[r.team_id] || 0) + Number(r.points || 0);
     });
@@ -188,19 +271,21 @@
     // returns the stage with its id attached (content stores them keyed, without an id field)
     stage: (id) => { const s = window.QUIZ_CONTENT.stages[id]; return s ? Object.assign({ id }, s) : null; },
     // state
-    getState, setState,
+    getState, setState, patchExtra,
     // teams
-    getTeams, setTeamName,
+    getTeams, setTeamName, seedDefaultTeams, createTeam, removeTeam, teamList,
     // answers
-    getAnswers, submitAnswers,
+    getAnswers, submitAnswers, clearAnswers,
     // scores
     getScores, setScore,
     // reveal
     publishReveal, getReveal,
+    // buzz
+    buzzIn, setBuzzStatus, getBuzzes, clearBuzzes,
     // admin
     resetAll, decodeAnswers,
     // live
-    onState, onTeams, onAnswers, onScores, onReveal,
+    onState, onTeams, onAnswers, onScores, onBuzz, onReveal,
     // helpers
     teamName, teamAccent, escapeHtml, totals,
   };
