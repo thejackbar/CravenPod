@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>On Screen · That's So Craven Quiz</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/assets/cravenpod-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter+Tight:ital,wght@0,400;0,500;0,600;0,700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/quiz/quiz.css">
+<style>
+  body.screen { display: flex; flex-direction: column; min-height: 100vh; }
+  .screen-bar {
+    display: flex; justify-content: space-between; align-items: center; padding: 16px 34px;
+    border-bottom: 1px solid var(--glass-edge); position: relative; z-index: 2;
+  }
+  .screen-bar .brand { display: flex; align-items: center; gap: 12px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.1rem; }
+  .screen-bar .brand img { width: 34px; height: 34px; border-radius: 50%; }
+  .screen-stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 3vh 4vw; position: relative; z-index: 2; }
+  .screen-stage .inner { width: 100%; max-width: 1180px; }
+  .screen-label { font-family: 'JetBrains Mono', monospace; letter-spacing: 0.28em; text-transform: uppercase; font-size: clamp(13px, 1.6vw, 18px); color: var(--accent); }
+  .screen-label.mg { color: var(--gold); }
+  .screen-title { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; letter-spacing: -0.03em; font-size: clamp(2.6rem, 6.5vw, 5rem); line-height: 0.98; margin: 6px 0 4px; }
+  .screen-blurb { color: var(--ink-soft); font-size: clamp(1rem, 1.8vw, 1.4rem); max-width: 800px; }
+  .screen-stage .stage-render { margin-top: clamp(20px, 3vh, 40px); font-size: clamp(1rem, 1.7vw, 1.45rem); }
+  .screen-stage .qq { font-size: clamp(1.05rem, 1.9vw, 1.6rem); }
+  .screen-stage .qnum { width: 38px; height: 38px; font-size: 15px; }
+  .screen-stage .instructions { margin-top: 16px; }
+  .screen-foot { position: relative; z-index: 2; border-top: 1px solid var(--glass-edge); padding: 12px 20px; background: rgba(8,10,22,0.5); }
+  .scorebar { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .scorebar .sb {
+    display: flex; align-items: center; gap: 10px; padding: 8px 18px; border-radius: var(--r-pill);
+    border: 1px solid var(--glass-edge); background: var(--glass); font-family: 'JetBrains Mono', monospace;
+  }
+  .scorebar .sb .nm { font-family: 'Inter Tight', sans-serif; font-weight: 600; }
+  .scorebar .sb .pt { font-size: 1.2rem; font-weight: 700; color: var(--gold); }
+  .scorebar .sb.lead { border-color: var(--gold); box-shadow: 0 0 22px -6px rgba(212,175,110,0.5); }
+
+  /* finale */
+  .podium { display: grid; gap: 16px; max-width: 760px; margin: 30px auto 0; }
+  .prow {
+    display: flex; align-items: center; gap: 20px; padding: 22px 26px; border-radius: var(--r-lg);
+    border: 1px solid var(--glass-edge); background: var(--glass);
+  }
+  .prow .rk { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 2.2rem; width: 56px; }
+  .prow .pnm { flex: 1; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.7rem; }
+  .prow .ppt { font-family: 'JetBrains Mono', monospace; font-size: 2rem; color: var(--gold); }
+  .prow.first { border-color: var(--gold); background: rgba(212,175,110,0.10); box-shadow: 0 0 50px -16px rgba(212,175,110,0.5); }
+  .prow.first .rk { color: var(--gold); }
+</style>
+</head>
+<body class="screen">
+
+<div class="screen-bar">
+  <div class="brand"><img src="/assets/cravenpod-logo.png" alt=""> That's So <em>Craven</em> Quiz</div>
+  <span id="conn" class="pill is-off"><span class="led"></span> connecting…</span>
+</div>
+
+<div class="screen-stage"><div class="inner" id="stage"></div></div>
+
+<div class="screen-foot"><div class="scorebar" id="scorebar"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/quiz/quiz-config.js"></script>
+<script src="/quiz/quiz-content.js"></script>
+<script src="/quiz/quiz-render.js"></script>
+<script src="/quiz/quiz-core.js"></script>
+<script>
+(function () {
+  const Q = window.QuizCore, R = window.QuizRender;
+  const cfg = window.QUIZ_CONFIG;
+  const $ = (s) => document.querySelector(s);
+
+  let state = { stage_id: 'intro', revealed: false, clue_step: 0 };
+  let teams = [], scores = [];
+  let revealCache = {};
+  let lastKey = '';
+
+  async function render() {
+    const sid = state.stage_id;
+    const key = sid + '|' + state.revealed + '|' + state.clue_step;
+    if (key === lastKey) return;
+    lastKey = key;
+    const host = $('#stage');
+
+    if (sid === 'intro') {
+      host.innerHTML = `<div style="text-align:center">
+        <div class="screen-label">That's So Craven · 2025/26</div>
+        <div class="screen-title">The Craven<br><em>Quiz</em></div>
+        <p class="screen-blurb" style="margin:14px auto 0">Five rounds, four mini games. Three teams. One Cottage.<br>We begin shortly…</p>
+        <div style="margin-top:26px"><span class="pill is-live"><span class="led"></span> standing by</span></div>
+      </div>`;
+      return;
+    }
+    if (sid === 'finale') { renderFinale(); return; }
+
+    const stage = Q.stage(sid);
+    if (!stage) { host.innerHTML = '<div style="text-align:center" class="screen-title">Stand by…</div>'; return; }
+    const isMG = stage.kind === 'minigame';
+
+    host.innerHTML = `
+      <div class="screen-label ${isMG ? 'mg' : ''}">${R.esc(stage.label)}</div>
+      <div class="screen-title">${R.esc(stage.title)}</div>
+      <p class="screen-blurb">${R.esc(stage.blurb || '')}</p>
+      ${stage.instructions ? `<div class="stage-instructions instructions">${R.esc(stage.instructions)}</div>` : ''}
+      ${stage.context ? `<div class="pill" style="margin-top:14px">${R.esc(stage.context)}</div>` : ''}
+      <div id="render"></div>`;
+
+    const rwrap = $('#render');
+    rwrap.innerHTML = R.stageHTML(stage, { clueStep: state.clue_step });
+    const renderEl = rwrap.querySelector('.stage-render');
+
+    if (state.revealed) {
+      let ans = revealCache[sid];
+      if (!ans) { ans = await Q.getReveal(sid); if (ans) revealCache[sid] = ans; }
+      if (ans) { R.applyReveal(renderEl, stage, ans); renderEl.classList.add('revealed'); }
+    }
+  }
+
+  function renderFinale() {
+    const totals = Q.totals(scores);
+    const ranked = cfg.TEAMS.map((t) => ({ name: Q.teamName(t.id, teams), accent: t.accent, pts: totals[t.id] || 0 }))
+      .sort((a, b) => b.pts - a.pts);
+    $('#stage').innerHTML = `<div style="text-align:center">
+      <div class="screen-label">Full Time</div>
+      <div class="screen-title">Final <em>Standings</em></div>
+      <div class="podium">${ranked.map((t, i) => `
+        <div class="prow ${i === 0 ? 'first' : ''}">
+          <div class="rk">${i === 0 ? '🏆' : (i + 1)}</div>
+          <div class="pnm"><span class="score-dot" style="display:inline-block;width:14px;height:14px;background:${t.accent};margin-right:10px"></span>${R.esc(t.name)}</div>
+          <div class="ppt">${t.pts}</div>
+        </div>`).join('')}</div>
+    </div>`;
+  }
+
+  function renderScorebar() {
+    const totals = Q.totals(scores);
+    const ranked = cfg.TEAMS.map((t) => ({ name: Q.teamName(t.id, teams), accent: t.accent, pts: totals[t.id] || 0 }))
+      .sort((a, b) => b.pts - a.pts);
+    const lead = Math.max.apply(null, ranked.map((r) => r.pts));
+    $('#scorebar').innerHTML = ranked.map((t) =>
+      `<div class="sb ${t.pts === lead && lead > 0 ? 'lead' : ''}">
+        <span class="score-dot" style="width:11px;height:11px;background:${t.accent}"></span>
+        <span class="nm">${R.esc(t.name)}</span><span class="pt">${t.pts}</span>
+      </div>`).join('');
+  }
+
+  Q.onState((s) => {
+    state = s;
+    $('#conn').className = Q.online ? 'pill is-live' : 'pill is-off';
+    $('#conn').innerHTML = '<span class="led"></span> ' + (Q.online ? 'live' : 'offline');
+    revealCache = {};   // re-fetch reveal when state flips
+    render();
+  });
+  Q.onTeams((rows) => { teams = rows; renderScorebar(); if (state.stage_id === 'finale') renderFinale(); });
+  Q.onScores((rows) => { scores = rows; renderScorebar(); if (state.stage_id === 'finale') renderFinale(); });
+})();
+</script>
+</body>
+</html>

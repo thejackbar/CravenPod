@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control Room · That's So Craven Quiz</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/assets/cravenpod-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter+Tight:ital,wght@0,400;0,500;0,600;0,700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/quiz/quiz.css">
+<style>
+  .ctrl-bar {
+    position: sticky; top: 0; z-index: 40; padding: 14px 22px; display: flex; gap: 12px;
+    align-items: center; flex-wrap: wrap; justify-content: space-between;
+    background: rgba(10,13,28,0.82); border-bottom: 1px solid var(--glass-edge);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  }
+  .stepper { display: flex; gap: 6px; flex-wrap: wrap; }
+  .step {
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 0.08em;
+    padding: 6px 10px; border-radius: var(--r-pill); border: 1px solid var(--glass-edge);
+    background: var(--glass); color: var(--ink-mute); cursor: pointer; white-space: nowrap; transition: all .15s;
+  }
+  .step:hover { color: var(--ink); border-color: var(--glass-edge-strong); }
+  .step.cur { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .step.done { color: var(--ink-soft); }
+  .host-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: start; }
+  .sub-card { padding: 14px 16px; border-radius: var(--r-md); border: 1px solid var(--glass-edge); background: var(--glass); margin-bottom: 12px; }
+  .sub-card .hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .sub-card .tn { font-weight: 700; font-family: 'Bricolage Grotesque', sans-serif; display: flex; align-items: center; gap: 8px; }
+  .sub-ans { font-size: 0.92rem; padding: 4px 0; border-top: 1px dashed var(--glass-edge); }
+  .sub-ans:first-of-type { border-top: none; }
+  .sub-ans .k { color: var(--ink-mute); font-family: 'JetBrains Mono', monospace; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .stat { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; padding: 3px 9px; border-radius: var(--r-pill); }
+  .stat.in { background: rgba(110,232,154,0.16); color: var(--ok); border: 1px solid rgba(110,232,154,0.4); }
+  .stat.draft { background: rgba(212,160,21,0.14); color: var(--warn); border: 1px solid rgba(212,160,21,0.4); }
+  .stat.none { background: var(--glass); color: var(--ink-mute); border: 1px solid var(--glass-edge); }
+  .grade th, .grade td { padding: 8px 10px; border-bottom: 1px solid var(--glass-edge); text-align: center; }
+  .grade th:first-child, .grade td:first-child { text-align: left; }
+  .grade input { width: 64px; text-align: center; padding: 7px; border-radius: 8px; background: rgba(0,0,0,0.3); border: 1px solid var(--glass-edge); color: var(--ink); font-family: 'JetBrains Mono', monospace; }
+  .grade input:focus { outline: none; border-color: var(--accent); }
+  .grade tr.cur { background: rgba(255,59,103,0.08); }
+  .grade tr.totals td { border-top: 2px solid var(--glass-edge-strong); font-weight: 700; }
+  .grade .tot { font-family: 'JetBrains Mono', monospace; color: var(--gold); font-size: 1.1rem; }
+  @media (max-width: 900px){ .host-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body class="host">
+
+<!-- passcode gate -->
+<div class="gate" id="gate">
+  <div class="card box">
+    <h2>Control Room</h2>
+    <p>Enter the host passcode to take the controls.</p>
+    <div class="field"><input type="password" id="pass" placeholder="passcode" autocomplete="off"></div>
+    <button class="btn btn-primary btn-block" id="passBtn">Unlock</button>
+    <p id="passErr" style="color:var(--danger);margin-top:10px;display:none">Nope — try again.</p>
+  </div>
+</div>
+
+<header class="site-head">
+  <a href="/quiz/" class="site-logo">
+    <span class="mark"><img src="/assets/cravenpod-logo.png" alt=""></span>
+    <span>Craven Quiz</span>
+    <span class="subtitle">/ Control Room</span>
+  </a>
+  <div class="head-nav">
+    <a href="/quiz/screen/" target="_blank">Open big screen ↗</a>
+    <span id="conn" class="pill is-off"><span class="led"></span> connecting…</span>
+  </div>
+</header>
+
+<div class="ctrl-bar">
+  <div class="stepper" id="stepper"></div>
+  <div class="row" id="actions"></div>
+</div>
+
+<main class="wrap" style="max-width:1240px">
+  <div class="host-grid">
+    <!-- current stage Q + A -->
+    <div class="card" style="padding:22px" id="stagePanel"></div>
+
+    <!-- live submissions -->
+    <div>
+      <div class="row spread" style="margin-bottom:12px">
+        <div class="kicker" style="margin:0"><span class="dot"></span> Live answers in</div>
+        <button class="btn btn-sm btn-ghost" id="copyBtn">Copy ⧉</button>
+      </div>
+      <div id="subs"></div>
+    </div>
+  </div>
+
+  <hr class="sep">
+
+  <!-- scoring grid -->
+  <div class="card" style="padding:22px">
+    <div class="row spread" style="margin-bottom:14px">
+      <div class="kicker" style="margin:0"><span class="dot"></span> Scoreboard — enter points in any cell</div>
+    </div>
+    <div style="overflow-x:auto"><table class="scoreboard grade" id="grade"></table></div>
+  </div>
+
+  <hr class="sep">
+  <div class="row spread">
+    <span class="mono muted" style="font-size:11px">Quiz ID: <span id="qid"></span></span>
+    <button class="btn btn-sm btn-danger" id="resetBtn">Reset entire game</button>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/quiz/quiz-config.js"></script>
+<script src="/quiz/quiz-content.js"></script>
+<script src="/quiz/quiz-render.js"></script>
+<script src="/quiz/quiz-core.js"></script>
+<script src="/quiz/quiz-answers.js"></script>
+<script>
+(function () {
+  const Q = window.QuizCore, R = window.QuizRender;
+  const cfg = window.QUIZ_CONFIG;
+  const $ = (s) => document.querySelector(s);
+  const ANS = Q.decodeAnswers() || {};
+  const flow = Q.flow;
+  const stageIds = flow.filter((id) => id !== 'intro' && id !== 'finale');
+  $('#qid').textContent = cfg.QUIZ_ID;
+
+  let state = { stage_id: 'intro', revealed: false, clue_step: 0 };
+  let answers = [], teams = [], scores = [];
+  let gradeBuilt = false;
+
+  function toast(m, k) { const t = $('#toast'); t.textContent = m; t.className = 'toast show ' + (k || ''); clearTimeout(t._t); t._t = setTimeout(() => t.className = 'toast', 2200); }
+
+  /* ---------- passcode gate ---------- */
+  const UNLOCK = 'craven-quiz-host-' + cfg.QUIZ_ID;
+  function unlock() { $('#gate').style.display = 'none'; boot(); }
+  function tryPass() {
+    if ($('#pass').value === cfg.HOST_PASSCODE) { try { sessionStorage.setItem(UNLOCK, '1'); } catch (e) {} unlock(); }
+    else { $('#passErr').style.display = 'block'; }
+  }
+  $('#passBtn').onclick = tryPass;
+  $('#pass').addEventListener('keydown', (e) => { if (e.key === 'Enter') tryPass(); });
+  try { if (sessionStorage.getItem(UNLOCK) === '1') unlock(); } catch (e) {}
+
+  /* ---------- flow navigation ---------- */
+  function curIndex() { return Math.max(0, flow.indexOf(state.stage_id)); }
+  function goTo(id) { Q.setState({ stage_id: id, revealed: false, clue_step: 0 }); }
+  function prev() { const i = curIndex(); if (i > 0) goTo(flow[i - 1]); }
+  function next() { const i = curIndex(); if (i < flow.length - 1) goTo(flow[i + 1]); }
+  function reveal() {
+    const sid = state.stage_id;
+    if (ANS[sid]) Q.publishReveal(sid, ANS[sid]);
+    Q.setState({ revealed: true });
+    toast('Answers revealed', 'ok');
+  }
+  function hide() { Q.setState({ revealed: false }); }
+  function clue(delta) {
+    const stage = Q.stage(state.stage_id);
+    if (!stage || stage.format !== 'whoami') return;
+    const max = stage.players.reduce((n, p) => n + p.clues.length, 0);
+    const v = Math.min(max, Math.max(0, (state.clue_step || 0) + delta));
+    Q.setState({ clue_step: v });
+  }
+
+  /* ---------- render: stepper + actions ---------- */
+  function renderStepper() {
+    const ci = curIndex();
+    $('#stepper').innerHTML = flow.map((id, i) => {
+      const st = Q.stage(id);
+      const lbl = id === 'intro' ? 'Intro' : id === 'finale' ? 'Finale'
+        : (st.kind === 'minigame' ? 'MG' : 'R') + id.replace(/\D/g, '');
+      const cls = i === ci ? 'cur' : (i < ci ? 'done' : '');
+      return `<span class="step ${cls}" data-id="${id}" title="${st ? R.esc(st.label + ' — ' + st.title) : id}">${lbl}</span>`;
+    }).join('');
+    $('#stepper').querySelectorAll('.step').forEach((el) => el.onclick = () => goTo(el.dataset.id));
+  }
+
+  function renderActions() {
+    const sid = state.stage_id;
+    const stage = Q.stage(sid);
+    const i = curIndex();
+    let html = `<button class="btn btn-sm btn-ghost" id="bPrev" ${i === 0 ? 'disabled' : ''}>◀ Prev</button>`;
+    if (stage) {
+      if (stage.format === 'whoami') {
+        const max = stage.players.reduce((n, p) => n + p.clues.length, 0);
+        html += `<button class="btn btn-sm" id="bClueP">− clue</button>
+                 <span class="pill"><span class="led" style="background:var(--gold)"></span> clue ${state.clue_step}/${max}</span>
+                 <button class="btn btn-sm" id="bClueN">clue +</button>`;
+      }
+      html += state.revealed
+        ? `<button class="btn btn-sm btn-ghost" id="bHide">Hide answers</button>`
+        : `<button class="btn btn-sm btn-gold" id="bReveal">Reveal answers ▾</button>`;
+    }
+    html += `<button class="btn btn-sm btn-primary" id="bNext" ${i === flow.length - 1 ? 'disabled' : ''}>Next ▸</button>`;
+    $('#actions').innerHTML = html;
+    $('#bPrev').onclick = prev; $('#bNext').onclick = next;
+    if ($('#bReveal')) $('#bReveal').onclick = reveal;
+    if ($('#bHide')) $('#bHide').onclick = hide;
+    if ($('#bClueP')) $('#bClueP').onclick = () => clue(-1);
+    if ($('#bClueN')) $('#bClueN').onclick = () => clue(1);
+  }
+
+  /* ---------- render: current stage panel (Q + A) ---------- */
+  function renderStage() {
+    const sid = state.stage_id;
+    const panel = $('#stagePanel');
+    if (sid === 'intro') { panel.innerHTML = info('Intro screen is up', 'Teams see a holding screen. Hit “Next ▸” to open Round One.'); return; }
+    if (sid === 'finale') { panel.innerHTML = info('Finale is up', 'The big screen is showing final standings. Nice one.'); return; }
+    const stage = Q.stage(sid);
+    const isMG = stage.kind === 'minigame';
+    panel.innerHTML = `
+      <div class="stage-head">
+        <span class="stage-tag ${isMG ? 'mg' : ''}">${R.esc(stage.label)}</span>
+        ${state.revealed ? '<span class="pill" style="border-color:var(--ok);color:var(--ok)">answers shown</span>' : '<span class="pill is-live"><span class="led"></span> teams answering</span>'}
+      </div>
+      <h2 class="stage-title" style="font-size:1.5rem">${R.esc(stage.title)}</h2>
+      ${stage.instructions ? `<div class="stage-instructions">${R.esc(stage.instructions)}</div>` : ''}
+      ${stage.context ? `<div class="pill" style="margin-top:12px">${R.esc(stage.context)}</div>` : ''}
+      <div id="qa" class="revealed" style="margin-top:14px"></div>`;
+    const qa = $('#qa');
+    qa.innerHTML = R.stageHTML(stage, { clueStep: 999 });   // host always sees all clues
+    R.applyReveal(qa.querySelector('.stage-render'), stage, ANS[sid]);
+  }
+  function info(t, s) { return `<div class="kicker"><span class="dot"></span> Control</div><h2 class="stage-title" style="font-size:1.5rem;margin-bottom:6px">${R.esc(t)}</h2><p class="muted">${R.esc(s)}</p>`; }
+
+  /* ---------- render: live submissions ---------- */
+  function renderSubs() {
+    const sid = state.stage_id;
+    const stage = Q.stage(sid);
+    const host = $('#subs');
+    if (!stage) { host.innerHTML = '<p class="muted">No round open.</p>'; return; }
+    const defs = R.inputDefs(stage);
+    host.innerHTML = cfg.TEAMS.map((t) => {
+      const row = answers.find((a) => a.stage_id === sid && a.team_id === t.id);
+      const name = Q.teamName(t.id, teams);
+      let status = '<span class="stat none">no answer</span>';
+      if (row) status = row.submitted ? '<span class="stat in">submitted ✓</span>' : '<span class="stat draft">typing…</span>';
+      const body = row && row.payload
+        ? defs.map((d) => `<div class="sub-ans"><span class="k">${R.esc(d.label)}</span><br>${R.esc(row.payload[d.key] || '—')}</div>`).join('')
+        : '<div class="sub-ans muted">Waiting…</div>';
+      return `<div class="sub-card">
+        <div class="hd"><span class="tn"><span class="score-dot" style="width:11px;height:11px;background:${t.accent}"></span>${R.esc(name)}</span>${status}</div>
+        ${body}</div>`;
+    }).join('');
+  }
+  function copyAnswers() {
+    const sid = state.stage_id; const stage = Q.stage(sid);
+    if (!stage) return;
+    const defs = R.inputDefs(stage);
+    let txt = stage.label + ' — ' + stage.title + '\n\n';
+    cfg.TEAMS.forEach((t) => {
+      const row = answers.find((a) => a.stage_id === sid && a.team_id === t.id);
+      txt += '• ' + Q.teamName(t.id, teams) + (row && row.submitted ? '' : ' (not submitted)') + '\n';
+      defs.forEach((d) => { txt += '   ' + d.label + ': ' + ((row && row.payload && row.payload[d.key]) || '—') + '\n'; });
+      txt += '\n';
+    });
+    navigator.clipboard.writeText(txt).then(() => toast('Answers copied', 'ok'), () => toast('Copy failed', 'err'));
+  }
+
+  /* ---------- render: scoring grid ---------- */
+  function buildGrade() {
+    const head = `<thead><tr><th>Round</th>${cfg.TEAMS.map((t) => `<th>${R.esc(Q.teamName(t.id, teams))}</th>`).join('')}</tr></thead>`;
+    const rows = stageIds.map((sid) => {
+      const st = Q.stage(sid);
+      const cells = cfg.TEAMS.map((t) =>
+        `<td><input type="text" inputmode="decimal" data-stage="${sid}" data-team="${t.id}"></td>`).join('');
+      return `<tr data-row="${sid}"><td>${R.esc((st.kind === 'minigame' ? '◆ ' : '') + st.label)}<br><span class="mono muted" style="font-size:10px">${R.esc(st.title)}</span></td>${cells}</tr>`;
+    }).join('');
+    const totals = `<tr class="totals"><td>Total</td>${cfg.TEAMS.map((t) => `<td class="tot" data-tot="${t.id}">0</td>`).join('')}</tr>`;
+    $('#grade').innerHTML = head + '<tbody>' + rows + totals + '</tbody>';
+    $('#grade').querySelectorAll('input').forEach((el) => {
+      el.addEventListener('change', () => {
+        const v = parseFloat(el.value);
+        Q.setScore(el.dataset.stage, el.dataset.team, isNaN(v) ? 0 : v);
+      });
+    });
+    gradeBuilt = true;
+  }
+  function fillGrade() {
+    if (!gradeBuilt) buildGrade();
+    $('#grade').querySelectorAll('input').forEach((el) => {
+      if (el === document.activeElement) return;
+      const row = scores.find((s) => s.stage_id === el.dataset.stage && s.team_id === el.dataset.team);
+      el.value = row && row.points != null ? row.points : '';
+    });
+    const totals = Q.totals(scores);
+    cfg.TEAMS.forEach((t) => { const c = $(`[data-tot="${t.id}"]`); if (c) c.textContent = totals[t.id] || 0; });
+    // highlight current row
+    $('#grade').querySelectorAll('tr[data-row]').forEach((tr) => tr.classList.toggle('cur', tr.dataset.row === state.stage_id));
+  }
+
+  /* ---------- boot ---------- */
+  function boot() {
+    $('#copyBtn').onclick = copyAnswers;
+    $('#resetBtn').onclick = () => {
+      if (!confirm('Wipe ALL answers, scores, team names and progress for this game? This cannot be undone.')) return;
+      Q.resetAll().then(() => { toast('Game reset'); goTo('intro'); });
+    };
+    Q.onState((s) => {
+      state = s;
+      $('#conn').className = Q.online ? 'pill is-live' : 'pill is-off';
+      $('#conn').innerHTML = '<span class="led"></span> ' + (Q.online ? 'live' : 'offline');
+      renderStepper(); renderActions(); renderStage(); renderSubs(); fillGrade();
+    });
+    Q.onAnswers((rows) => { answers = rows; renderSubs(); });
+    Q.onTeams((rows) => { teams = rows; if (gradeBuilt) { /* refresh headers */ buildGrade(); } renderSubs(); fillGrade(); });
+    Q.onScores((rows) => { scores = rows; fillGrade(); });
+  }
+})();
+</script>
+</body>
+</html>

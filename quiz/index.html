@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>That's So Craven Quiz · Live Quiz Night | Cravenpod</title>
+<meta name="description" content="The That's So Craven Quiz — run live from Cravenpod. Five rounds, four mini games, three teams answering in real time.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/assets/cravenpod-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter+Tight:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/quiz/quiz.css">
+<style>
+  .hero-q { text-align: center; padding: 26px 0 10px; }
+  .hero-q .display { font-size: clamp(2.6rem, 8vw, 5rem); }
+  .lede { max-width: 660px; margin: 14px auto 0; color: var(--ink-soft); font-size: 1.1rem; }
+  .how { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 34px; }
+  .how .step-c { padding: 18px; }
+  .how .n { font-family: 'JetBrains Mono', monospace; color: var(--accent); font-size: 12px; letter-spacing: 0.2em; }
+  .how h4 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.05rem; margin: 8px 0 5px; }
+  .how p { color: var(--ink-mute); font-size: 0.9rem; }
+  .launch { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+  .link-row { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
+  .link-row code { flex: 1; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; background: rgba(0,0,0,0.32); border: 1px solid var(--glass-edge); padding: 9px 12px; border-radius: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+  pre.sql { background: rgba(0,0,0,0.4); border: 1px solid var(--glass-edge); border-radius: var(--r-md); padding: 16px; overflow-x: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; line-height: 1.55; color: var(--ink-soft); }
+  details { border: 1px solid var(--glass-edge); border-radius: var(--r-md); padding: 4px 18px; background: var(--glass); margin-top: 14px; }
+  details summary { cursor: pointer; padding: 14px 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 1.1rem; }
+  details ol { margin: 6px 0 16px 20px; color: var(--ink-soft); }
+  details li { margin: 8px 0; }
+  .note { font-size: 0.86rem; color: var(--ink-mute); margin-top: 8px; }
+  @media (max-width:820px){ .how { grid-template-columns: 1fr 1fr; } .launch { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header class="site-head">
+  <a href="/" class="site-logo">
+    <span class="mark"><img src="/assets/cravenpod-logo.png" alt=""></span>
+    <span>Cravenpod</span>
+    <span class="subtitle">/ Quiz Night</span>
+  </a>
+  <div class="head-nav">
+    <a href="/">← Back to the site</a>
+    <a href="https://discord.gg/mUZQhDHJPR" target="_blank" style="color:var(--accent)">Discord</a>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero-q">
+    <div class="kicker" style="justify-content:center"><span class="dot"></span> Live Quiz Night · 2025/26</div>
+    <h1 class="display">That's So <em>Craven</em><br>Quiz</h1>
+    <p class="lede">Five rounds, four mini games, three teams. Run the whole thing live from here — questions go up on the big screen, the teams answer on their phones, you reveal the answers and tot up the scores. Proper quiz-show stuff, Cottage-flavoured.</p>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <div class="how">
+    <div class="card step-c"><div class="n">01</div><h4>Open a round</h4><p>You open each round from the Control Room. The same round appears on the big screen and on every team's page at once.</p></div>
+    <div class="card step-c"><div class="n">02</div><h4>Teams answer</h4><p>Each team types their answers on their own page. They drop onto your Control Room screen live as they come in.</p></div>
+    <div class="card step-c"><div class="n">03</div><h4>Reveal</h4><p>Hit “Reveal” and the answers flip up on the big screen for everyone at the same moment.</p></div>
+    <div class="card step-c"><div class="n">04</div><h4>Score</h4><p>Type each team's points into the scoreboard. The running totals update live on screen and on every phone.</p></div>
+  </div>
+
+  <hr class="sep">
+
+  <!-- LAUNCH -->
+  <h2 class="display" style="font-size:1.8rem">Your launch pad</h2>
+  <div class="launch">
+    <div class="card" style="padding:22px">
+      <div class="kicker"><span class="dot"></span> Host tools · keep these private</div>
+      <p class="note" style="margin-bottom:14px">Open the big screen on the display you share to your stream, and the Control Room on a device only you can see.</p>
+      <div class="stack">
+        <a class="btn btn-primary btn-block" href="/quiz/host/">🎛 Open the Control Room</a>
+        <a class="btn btn-block" href="/quiz/screen/" target="_blank">📺 Open the Big Screen ↗</a>
+      </div>
+      <p class="note">Control Room is locked with the passcode set in <code>quiz-config.js</code>.</p>
+    </div>
+
+    <div class="card" style="padding:22px">
+      <div class="kicker"><span class="dot"></span> Send one to each team</div>
+      <p class="note" style="margin-bottom:8px">Each link is a private answer sheet. Teams can set their own name when they arrive.</p>
+      <div id="teamLinks"></div>
+    </div>
+  </div>
+
+  <hr class="sep">
+
+  <!-- SETUP -->
+  <h2 class="display" style="font-size:1.8rem">One-time setup</h2>
+  <p class="muted" style="margin-top:6px">Do this once, well before the show. Takes a couple of minutes.</p>
+
+  <details open>
+    <summary>1 · Create the quiz tables in Supabase</summary>
+    <ol>
+      <li>Open your Supabase project → <strong>SQL Editor</strong> → <strong>New query</strong>.</li>
+      <li>Paste the snippet below and hit <strong>Run</strong>. It creates the tables, opens read/write for the night, and switches on realtime. Safe to run twice.</li>
+    </ol>
+    <div class="row" style="justify-content:flex-end;margin-bottom:8px"><button class="btn btn-sm" id="copySql">Copy SQL ⧉</button></div>
+    <pre class="sql" id="sql"></pre>
+  </details>
+
+  <details>
+    <summary>2 · Set your passcode &amp; team names</summary>
+    <ol>
+      <li>Open <code>/quiz/quiz-config.js</code>.</li>
+      <li>Change <code>HOST_PASSCODE</code> to something only you know — it unlocks the Control Room.</li>
+      <li>Optionally rename the three default teams (teams can also rename themselves live).</li>
+      <li>Want a completely clean slate later? Bump <code>QUIZ_ID</code> (e.g. to <code>'2627'</code>) and you start fresh without touching old data.</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>3 · On the night</summary>
+    <ol>
+      <li>Open the <strong>Big Screen</strong> on the display you're sharing to the stream.</li>
+      <li>Open the <strong>Control Room</strong> on a private device and unlock it.</li>
+      <li>Send each team their link. Ask them to set their team name.</li>
+      <li>Work down the rounds: <em>Next</em> to open a round, <em>Reveal</em> when time's up, type the scores, then <em>Next</em> again. The “Who Am I?” mini game has clue-by-clue buttons.</li>
+      <li>Finish on the <strong>Finale</strong> step for the final standings flourish.</li>
+    </ol>
+  </details>
+
+  <p class="note">⚠︎ A note on fairness: the team pages never load the answers — they only ever see a round once you've opened it, and the correct answers only after you reveal. The answer file the Control Room uses is lightly obfuscated rather than truly secret, so don't post the Control Room link publicly. For a friendly three-team game it's more than enough.</p>
+
+</main>
+
+<footer class="site-foot">
+  <span>That's So Craven Quiz · part of <a href="/">Cravenpod</a></span> &nbsp;·&nbsp; <span>#COYW</span>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script src="/quiz/quiz-config.js"></script>
+<script>
+(function () {
+  const cfg = window.QUIZ_CONFIG;
+  const origin = location.origin;
+  const $ = (s) => document.querySelector(s);
+  function toast(m) { const t = $('#toast'); t.textContent = m; t.className = 'toast show ok'; setTimeout(() => t.className = 'toast', 1800); }
+
+  // team links
+  $('#teamLinks').innerHTML = cfg.TEAMS.map((t, i) => {
+    const url = origin + '/quiz/play/?team=' + (i + 1);
+    return `<div class="link-row">
+      <span class="score-dot" style="width:12px;height:12px;background:${t.accent};flex:0 0 auto"></span>
+      <code>${url}</code>
+      <button class="btn btn-sm" data-url="${url}">Copy</button>
+    </div>`;
+  }).join('');
+  $('#teamLinks').querySelectorAll('button').forEach((b) =>
+    b.onclick = () => navigator.clipboard.writeText(b.dataset.url).then(() => toast('Link copied')));
+
+  // SQL — fetched from the repo file so it stays in sync
+  fetch('/quiz/supabase-setup.sql').then((r) => r.text()).then((t) => { $('#sql').textContent = t; })
+    .catch(() => { $('#sql').textContent = 'See /quiz/supabase-setup.sql in the repo.'; });
+  $('#copySql').onclick = () => navigator.clipboard.writeText($('#sql').textContent).then(() => toast('SQL copied'));
+})();
+</script>
+</body>
+</html>
