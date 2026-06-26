@@ -22,6 +22,11 @@
   const nowISO = () => new Date().toISOString();
   const POLL_MS = 2500;
 
+  // Which v2 schema bits are present. Optimistic; downgraded automatically if a
+  // write hits a missing column, so an un-migrated DB never bricks the basics.
+  const caps = { extra: true, ord: true, buzz: true };
+  const colMissing = (error, col) => error && new RegExp(col, 'i').test(error.message || '');
+
   /* ---- low-level read/write -------------------------------------- */
 
   const DEFAULT_STATE = { quiz_id: QID, stage_id: 'intro', revealed: false, clue_step: 0, extra: {} };
@@ -48,7 +53,12 @@
       ...patch,
       updated_at: nowISO(),
     };
-    const { error } = await sb.from('quiz_state').upsert(row, { onConflict: 'quiz_id' });
+    if (!caps.extra) delete row.extra;
+    let { error } = await sb.from('quiz_state').upsert(row, { onConflict: 'quiz_id' });
+    if (colMissing(error, 'extra')) {   // DB not migrated — keep the basics working
+      caps.extra = false; delete row.extra;
+      ({ error } = await sb.from('quiz_state').upsert(row, { onConflict: 'quiz_id' }));
+    }
     if (error) console.warn('[quiz] setState', error.message);
     return row;
   }
@@ -73,16 +83,26 @@
   // Create the config default teams once, without clobbering any already present.
   async function seedDefaultTeams() {
     if (!sb) return;
-    const rows = (cfg.TEAMS || []).map((t, i) => ({ quiz_id: QID, team_id: t.id, name: t.defaultName, ord: i, updated_at: nowISO() }));
+    let rows = (cfg.TEAMS || []).map((t, i) => ({ quiz_id: QID, team_id: t.id, name: t.defaultName, ord: i, updated_at: nowISO() }));
     if (!rows.length) return;
-    await sb.from('quiz_teams').upsert(rows, { onConflict: 'quiz_id,team_id', ignoreDuplicates: true });
+    if (!caps.ord) rows = rows.map((r) => { const { ord, ...x } = r; return x; });
+    let { error } = await sb.from('quiz_teams').upsert(rows, { onConflict: 'quiz_id,team_id', ignoreDuplicates: true });
+    if (colMissing(error, 'ord')) {
+      caps.ord = false; rows = rows.map((r) => { const { ord, ...x } = r; return x; });
+      await sb.from('quiz_teams').upsert(rows, { onConflict: 'quiz_id,team_id', ignoreDuplicates: true });
+    }
   }
   async function createTeam(name, ord) {
     if (!sb) return null;
     const id = 'team_' + Math.random().toString(36).slice(2, 8);
-    await sb.from('quiz_teams').upsert(
-      { quiz_id: QID, team_id: id, name: name || '', ord: ord || 0, updated_at: nowISO() },
-      { onConflict: 'quiz_id,team_id' });
+    const row = { quiz_id: QID, team_id: id, name: name || '', ord: ord || 0, updated_at: nowISO() };
+    if (!caps.ord) delete row.ord;
+    let { error } = await sb.from('quiz_teams').upsert(row, { onConflict: 'quiz_id,team_id' });
+    if (colMissing(error, 'ord')) {
+      caps.ord = false; delete row.ord;
+      ({ error } = await sb.from('quiz_teams').upsert(row, { onConflict: 'quiz_id,team_id' }));
+    }
+    if (error) { console.warn('[quiz] createTeam', error.message); return null; }
     return id;
   }
   async function removeTeam(team_id) {
@@ -169,6 +189,29 @@
     for (const t of ['quiz_answers', 'quiz_scores', 'quiz_reveal', 'quiz_buzz', 'quiz_teams', 'quiz_state']) {
       await sb.from(t).delete().eq('quiz_id', QID);
     }
+  }
+  // Wipe scores/answers/progress and return to the intro, but KEEP the teams.
+  async function resetScores() {
+    if (!sb) return;
+    const cur = await getState();
+    for (const t of ['quiz_answers', 'quiz_scores', 'quiz_reveal', 'quiz_buzz']) {
+      await sb.from(t).delete().eq('quiz_id', QID);
+    }
+    await setState({ stage_id: 'intro', revealed: false, clue_step: 0, extra: { teamsManaged: !!(cur.extra && cur.extra.teamsManaged) } });
+  }
+
+  // Reports which v2 schema bits are missing so the Control Room can prompt a
+  // re-run of supabase-setup.sql. Also primes `caps` so writes adapt immediately.
+  async function checkSchema() {
+    if (!sb) return { ok: true, missing: [] };
+    const t = await sb.from('quiz_teams').select('ord').limit(1);
+    const s = await sb.from('quiz_state').select('extra').limit(1);
+    const z = await sb.from('quiz_buzz').select('quiz_id').limit(1);
+    const missing = [];
+    if (t.error) { missing.push('quiz_teams.ord'); caps.ord = false; }
+    if (s.error) { missing.push('quiz_state.extra'); caps.extra = false; }
+    if (z.error) { missing.push('quiz_buzz'); caps.buzz = false; }
+    return { ok: missing.length === 0, missing };
   }
 
   /* ---- live subscriptions (realtime + polling fallback) ---------- */
@@ -283,7 +326,7 @@
     // buzz
     buzzIn, setBuzzStatus, getBuzzes, clearBuzzes,
     // admin
-    resetAll, decodeAnswers,
+    resetAll, resetScores, decodeAnswers, checkSchema,
     // live
     onState, onTeams, onAnswers, onScores, onBuzz, onReveal,
     // helpers

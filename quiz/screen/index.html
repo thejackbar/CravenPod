@@ -11,15 +11,15 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter+Tight:ital,wght@0,400;0,500;0,600;0,700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/quiz/quiz.css">
 <style>
-  body.screen { display: flex; flex-direction: column; min-height: 100vh; }
+  body.screen { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
   .screen-bar {
     display: flex; justify-content: space-between; align-items: center; padding: 16px 34px;
     border-bottom: 1px solid var(--glass-edge); position: relative; z-index: 2;
   }
   .screen-bar .brand { display: flex; align-items: center; gap: 12px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 1.1rem; }
   .screen-bar .brand img { width: 34px; height: 34px; border-radius: 50%; }
-  .screen-stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 3vh 4vw; position: relative; z-index: 2; }
-  .screen-stage .inner { width: 100%; max-width: 1180px; }
+  .screen-stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 3vh 4vw; position: relative; z-index: 2; overflow: hidden; }
+  .screen-stage .inner { width: 100%; max-width: 1180px; transform-origin: center center; transition: transform 0.18s ease; will-change: transform; }
   .screen-label { font-family: 'JetBrains Mono', monospace; letter-spacing: 0.28em; text-transform: uppercase; font-size: clamp(13px, 1.6vw, 18px); color: var(--accent); }
   .screen-label.mg { color: var(--gold); }
   .screen-title { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; letter-spacing: -0.03em; font-size: clamp(2.6rem, 6.5vw, 5rem); line-height: 0.98; margin: 6px 0 4px; }
@@ -213,6 +213,25 @@
   Q.onTeams((rows) => { teams = rows; lastKey = ''; renderScorebar(); render(); });
   Q.onScores((rows) => { scores = rows; renderScorebar(); if (state.stage_id === 'finale') { lastKey = ''; renderFinale(); } });
   Q.onBuzz((rows) => { buzzes = rows; render(); });
+
+  // --- auto-fit: scale the on-screen content so it always fits the frame ----
+  function fitStage() {
+    const wrap = document.querySelector('.screen-stage');
+    const inner = $('#stage');
+    if (!wrap || !inner) return;
+    inner.style.transform = 'none';
+    const cs = getComputedStyle(wrap);
+    const availH = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const availW = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const h = inner.offsetHeight, w = inner.offsetWidth;
+    if (!h || !w) return;
+    const scale = Math.min(1, availH / h, availW / w);
+    inner.style.transform = scale < 0.997 ? 'scale(' + scale.toFixed(4) + ')' : 'none';
+  }
+  // Transforms don't change the observed layout size, so this never loops.
+  try { new ResizeObserver(() => fitStage()).observe($('#stage')); } catch (e) {}
+  window.addEventListener('resize', fitStage);
+  fitStage();
 })();
 </script>
 </body>
