@@ -131,25 +131,32 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/quiz/quiz-config.js"></script>
+<script src="/quiz/quiz-content.js"></script>
+<script src="/quiz/quiz-render.js"></script>
+<script src="/quiz/quiz-core.js"></script>
 <script>
 (function () {
-  const cfg = window.QUIZ_CONFIG;
+  const Q = window.QuizCore;
   const origin = location.origin;
   const $ = (s) => document.querySelector(s);
   function toast(m) { const t = $('#toast'); t.textContent = m; t.className = 'toast show ok'; setTimeout(() => t.className = 'toast', 1800); }
 
-  // team links
-  $('#teamLinks').innerHTML = cfg.TEAMS.map((t, i) => {
-    const url = origin + '/quiz/play/?team=' + (i + 1);
-    return `<div class="link-row">
-      <span class="score-dot" style="width:12px;height:12px;background:${t.accent};flex:0 0 auto"></span>
-      <code>${url}</code>
-      <button class="btn btn-sm" data-url="${url}">Copy</button>
-    </div>`;
-  }).join('');
-  $('#teamLinks').querySelectorAll('button').forEach((b) =>
-    b.onclick = () => navigator.clipboard.writeText(b.dataset.url).then(() => toast('Link copied')));
+  function renderLinks(list) {
+    $('#teamLinks').innerHTML = list.map((t) => {
+      const url = origin + '/quiz/play/?team=' + encodeURIComponent(t.id);
+      return `<div class="link-row">
+        <span class="score-dot" style="width:12px;height:12px;background:${t.accent};flex:0 0 auto"></span>
+        <code>${url}</code>
+        <button class="btn btn-sm" data-url="${url}">Copy</button>
+      </div>`;
+    }).join('') + '<p class="note" style="margin-top:8px">Add, rename or remove teams in the Control Room — links update here automatically.</p>';
+    $('#teamLinks').querySelectorAll('button').forEach((b) =>
+      b.onclick = () => navigator.clipboard.writeText(b.dataset.url).then(() => toast('Link copied')));
+  }
+  renderLinks(Q.teamList([]));                       // config defaults to start
+  Q.onTeams((rows) => renderLinks(Q.teamList(rows))); // live team list once connected
 
   // SQL — fetched from the repo file so it stays in sync
   fetch('/quiz/supabase-setup.sql').then((r) => r.text()).then((t) => { $('#sql').textContent = t; })

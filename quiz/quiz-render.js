@@ -169,5 +169,55 @@
       <div class="kicker" style="margin-bottom:8px;color:var(--ok)"><span class="dot" style="background:var(--ok)"></span> The answers</div>${inner}</div>`;
   }
 
-  window.QuizRender = { esc, inputDefs, fieldsHTML, collect, stageHTML, applyReveal, answersHTML };
+  /* ---- Starting XI: click-to-reveal ------------------------------ */
+  // xi state shape: { f:{shape, names:{idx:name}}, c:{shape, names:{}}, subs:string|null }
+
+  // Host grid — every name visible to the host; click a chip to reveal it
+  // on the big screen. Revealed chips are solid; hidden ones are dimmed.
+  function xiHostHTML(answers, xi) {
+    xi = xi || {};
+    const col = (label, sideKey, side) => {
+      const st = xi[sideKey] || { names: {} };
+      const chips = (side.xi || []).map((n, i) => {
+        const on = st.names && st.names[i] != null;
+        return `<button type="button" class="xi-chip ${on ? 'on' : 'off'}" data-xikey="${sideKey}:${i}">${esc(n)}</button>`;
+      }).join('');
+      return `<div class="xi-col"><h4>${label} <span class="shape mono">${esc(side.shape || '')}</span></h4><div class="xi-grid">${chips}</div></div>`;
+    };
+    const subsOn = xi.subs != null;
+    return `<div class="xi-cols">${col('Fulham', 'f', answers.fulham)}${col('Chelsea', 'c', answers.chelsea)}</div>
+      <div class="row" style="margin-top:14px;gap:8px">
+        <button type="button" class="btn btn-sm ${subsOn ? 'btn-gold' : ''}" data-xisubs="1">${subsOn ? 'Hide subs' : 'Reveal subs'}</button>
+        <button type="button" class="btn btn-sm" data-xiall="1">Reveal all XI</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-xinone="1">Hide all</button>
+      </div>
+      <div class="xi-subs" style="${subsOn ? '' : 'display:none'}">${esc(answers.subs || '')}</div>`;
+  }
+
+  // Big-screen grid — only revealed names show; the rest are numbered slots.
+  function xiScreenHTML(xi) {
+    xi = xi || {};
+    const col = (label, sideKey) => {
+      const st = xi[sideKey] || { names: {} };
+      let slots = '';
+      for (let i = 0; i < 11; i++) {
+        const n = st.names && st.names[i];
+        slots += `<span class="xi-slot ${n ? 'on' : ''}">${n ? esc(n) : (i + 1)}</span>`;
+      }
+      return `<div class="xi-col"><h4>${label} <span class="shape mono">${esc(st.shape || '')}</span></h4><div class="xi-grid">${slots}</div></div>`;
+    };
+    return `<div class="xi-cols">${col('Fulham', 'f')}${col('Chelsea', 'c')}</div>
+      ${xi.subs ? `<div class="xi-subs" style="display:block">${esc(xi.subs)}</div>` : ''}`;
+  }
+
+  /* ---- Who Am I: clue list --------------------------------------- */
+  // level = how many clues are shown (1..5). showAll = host (always sees text).
+  function waiClues(player, level, showAll) {
+    return player.clues.map((c, i) => {
+      const shown = showAll || i < level;
+      return `<div class="wa-clue ${i < level ? 'shown' : ''}"><div class="wa-pts">${c.pts}pt${c.pts > 1 ? 's' : ''}</div><div>${shown ? esc(c.text) : '• • •'}</div></div>`;
+    }).join('');
+  }
+
+  window.QuizRender = { esc, inputDefs, fieldsHTML, collect, stageHTML, applyReveal, answersHTML, xiHostHTML, xiScreenHTML, waiClues };
 })();

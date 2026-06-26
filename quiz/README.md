@@ -37,9 +37,30 @@ hit *Reveal*, so they never reach a team's device early.
 ## Teams of two (or more)
 
 Each team's page is a **shared answer sheet**: multiple devices can open the
-same `?team=N` link and edit together. A teammate's edits sync into your sheet
+same `?team=…` link and edit together. A teammate's edits sync into your sheet
 live, and a field you're actively typing in is never overwritten. A presence
-badge shows how many devices are on the sheet.
+badge shows how many devices are on the sheet. Teams can also **clear** their
+answers for a round.
+
+## Managing teams
+
+Teams are dynamic. In the Control Room you can **add, rename and remove** teams
+and copy each one's link. The three defaults are seeded once on first load
+(removing one won't bring it back). Everything — submissions, scoreboard,
+play links — follows the live team list.
+
+## The two interactive mini games
+
+- **Starting XI** — players are hidden on the big screen until you click them in
+  the Control Room, revealing the line-ups one name at a time.
+- **Who Am I?** — three players, each its own mini-round. You reveal clues
+  5pts → 1pt; teams hit a big **BUZZ** button; the Control Room shows who buzzed
+  first. Mark them right (auto-awards the points for the current clue level) or
+  wrong (locks them out of that player). State lives in `quiz_state.extra` and
+  buzzes in the `quiz_buzz` table.
+
+> After pulling updates, re-run `supabase-setup.sql` — it's idempotent and adds
+> any new columns/tables (e.g. `extra`, `ord`, `quiz_buzz`) without touching data.
 
 ## Fairness note
 
