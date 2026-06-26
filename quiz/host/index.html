@@ -82,6 +82,7 @@
 </div>
 
 <main class="wrap" style="max-width:1240px">
+  <div id="schemaBanner"></div>
   <div class="host-grid">
     <!-- current stage Q + A / interactive panel -->
     <div class="card" style="padding:22px" id="stagePanel"></div>
@@ -150,6 +151,13 @@
   const tName = (id) => Q.teamName(id, teams);
   const tAccent = (id) => Q.teamAccent(id, teams);
   function toast(m, k) { const t = $('#toast'); t.textContent = m; t.className = 'toast show ' + (k || ''); clearTimeout(t._t); t._t = setTimeout(() => t.className = 'toast', 2200); }
+  function showSchemaBanner(missing) {
+    $('#schemaBanner').innerHTML =
+      `<div class="card" style="padding:16px 20px;margin-bottom:20px;border-color:rgba(212,160,21,0.5);background:rgba(212,160,21,0.10)">
+        <strong style="color:var(--warn)">⚠ Database needs the latest update.</strong>
+        <p style="margin-top:6px;color:var(--ink-soft);font-size:0.92rem">Re-run <code class="mono">supabase-setup.sql</code> in your Supabase SQL Editor to switch on team management, the Starting XI reveal and the Who Am I buzzers (missing: ${R.esc(missing.join(', '))}). The basics work without it. The full SQL is on the <a href="/quiz/" style="color:var(--accent)">setup page</a>.</p>
+      </div>`;
+  }
 
   /* ---------- passcode gate ---------- */
   const UNLOCK = 'craven-quiz-host-' + cfg.QUIZ_ID;
@@ -460,11 +468,15 @@
       if (!confirm('Wipe ALL answers, scores, team names and progress for this game? This cannot be undone.')) return;
       Q.resetAll().then(() => { toast('Game reset'); goTo('intro'); });
     };
-    // one-time: make sure the default teams exist (without resurrecting removed ones)
-    Q.getState().then((s) => {
-      if (!(s.extra && s.extra.teamsManaged)) {
-        Q.seedDefaultTeams().then(() => Q.patchExtra({ teamsManaged: true }));
-      }
+    // check the DB has the v2 schema; if not, warn + still run in degraded mode
+    Q.checkSchema().then((r) => {
+      if (!r.ok) showSchemaBanner(r.missing);
+      // make sure the default teams exist (without resurrecting removed ones)
+      return Q.getState().then((s) => {
+        if (!(s.extra && s.extra.teamsManaged)) {
+          return Q.seedDefaultTeams().then(() => Q.patchExtra({ teamsManaged: true }));
+        }
+      });
     });
     Q.onState((s) => {
       state = s;
