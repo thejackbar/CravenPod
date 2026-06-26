@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Team Room · That's So Craven Quiz</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/assets/cravenpod-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Inter+Tight:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/quiz/quiz.css">
+</head>
+<body class="play">
+
+<header class="site-head">
+  <a href="/quiz/" class="site-logo">
+    <span class="mark"><img src="/assets/cravenpod-logo.png" alt=""></span>
+    <span>Craven Quiz</span>
+    <span class="subtitle">/ Team Room</span>
+  </a>
+  <div class="head-nav">
+    <span id="conn" class="pill is-off"><span class="led"></span> connecting…</span>
+  </div>
+</header>
+
+<main class="wrap" style="max-width:760px">
+
+  <!-- team identity -->
+  <div id="identity" class="card" style="padding:18px;margin-bottom:22px">
+    <!-- filled by JS -->
+  </div>
+
+  <!-- live stage -->
+  <div id="stage"></div>
+
+  <!-- scoreboard -->
+  <div class="card" style="padding:18px;margin-top:26px">
+    <div class="kicker"><span class="dot"></span> The standings</div>
+    <table class="scoreboard" id="scoreboard"><tbody></tbody></table>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/quiz/quiz-config.js"></script>
+<script src="/quiz/quiz-content.js"></script>
+<script src="/quiz/quiz-render.js"></script>
+<script src="/quiz/quiz-core.js"></script>
+<script>
+(function () {
+  const Q = window.QuizCore, R = window.QuizRender;
+  const cfg = window.QUIZ_CONFIG;
+  const $ = (s, r) => (r || document).querySelector(s);
+
+  // --- which team am I? ------------------------------------------------
+  const params = new URLSearchParams(location.search);
+  let raw = (params.get('team') || '').toLowerCase().replace('team', '');
+  const teamId = /^[123]$/.test(raw) ? 'team' + raw : null;
+
+  if (!teamId) { renderChooser(); return; }
+  const teamDef = cfg.TEAMS.find((t) => t.id === teamId);
+  document.documentElement.style.setProperty('--team', teamDef.accent);
+
+  // --- state -----------------------------------------------------------
+  let state = { stage_id: 'intro', revealed: false, clue_step: 0 };
+  let teams = [], scores = [];
+  const drafts = {};            // stageId -> {key:val}
+  const serverAnswers = {};     // stageId -> payload
+  const submittedStages = {};   // stageId -> bool (sticky once the team submits)
+  let revealCache = {};         // stageId -> answers
+  let lastRenderKey = '';
+  let saveTimer = null;
+  let presenceCount = 1;
+
+  const NAME_LS = 'craven-quiz-name-' + cfg.QUIZ_ID + '-' + teamId;
+
+  // --- toast -----------------------------------------------------------
+  function toast(msg, kind) {
+    const t = $('#toast'); t.textContent = msg;
+    t.className = 'toast show ' + (kind || '');
+    clearTimeout(t._t); t._t = setTimeout(() => { t.className = 'toast'; }, 2400);
+  }
+
+  // --- identity bar ----------------------------------------------------
+  function myName() {
+    const fromServer = teams.find((r) => r.team_id === teamId);
+    if (fromServer && fromServer.name) return fromServer.name;
+    try { return localStorage.getItem(NAME_LS) || teamDef.defaultName; } catch (e) { return teamDef.defaultName; }
+  }
+  function renderIdentity() {
+    const name = myName();
+    $('#identity').innerHTML =
+      `<div class="row spread">
+        <div class="row" style="gap:10px">
+          <span class="score-dot" style="width:14px;height:14px;background:${teamDef.accent}"></span>
+          <div>
+            <div class="mono muted" style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase">You are playing as</div>
+            <div style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.3rem" id="nameShow">${R.esc(name)}</div>
+          </div>
+        </div>
+        <div class="row" style="gap:10px">
+          <span class="pill" id="presence" title="Devices on this team sheet right now">👥 ${presenceCount} here</span>
+          <button class="btn btn-sm btn-ghost" id="renameBtn">Rename</button>
+        </div>
+      </div>`;
+    $('#renameBtn').onclick = () => {
+      const n = prompt('Team name', name);
+      if (n && n.trim()) {
+        try { localStorage.setItem(NAME_LS, n.trim()); } catch (e) {}
+        Q.setTeamName(teamId, n.trim());
+        renderIdentity(); renderScoreboard();
+      }
+    };
+  }
+
+  // --- main render -----------------------------------------------------
+  function render() {
+    const sid = state.stage_id;
+    const key = sid + '|' + state.revealed + '|' + state.clue_step;
+    // avoid clobbering typing unless something actually changed
+    if (key === lastRenderKey) return;
+    lastRenderKey = key;
+    const host = $('#stage');
+
+    if (sid === 'intro') {
+      host.innerHTML = waiting('The quiz is about to start',
+        'Sit tight — your questions will appear here the moment the quizmaster opens Round One.');
+      return;
+    }
+    if (sid === 'finale') {
+      host.innerHTML = `<div class="card" style="padding:30px;text-align:center">
+        <div class="kicker" style="justify-content:center"><span class="dot"></span> Full time</div>
+        <h1 class="display" style="font-size:2.4rem;margin:6px 0">That's all, folks.</h1>
+        <p class="muted">Thanks for playing the That's So Craven Quiz. Final standings are below.</p></div>`;
+      renderScoreboard();
+      return;
+    }
+
+    const stage = Q.stage(sid);
+    if (!stage) { host.innerHTML = waiting('Stand by', 'Loading the next round…'); return; }
+
+    if (!drafts[sid]) drafts[sid] = Object.assign({}, serverAnswers[sid] || {});
+    const values = drafts[sid];
+    const isMG = stage.kind === 'minigame';
+    const revealed = state.revealed;
+
+    host.innerHTML = `
+      <div class="card ${revealed ? 'revealed' : ''}" style="padding:24px">
+        <div class="stage-head">
+          <span class="stage-tag ${isMG ? 'mg' : ''}">${R.esc(stage.label)}</span>
+        </div>
+        <h2 class="stage-title" style="font-size:1.7rem">${R.esc(stage.title)}</h2>
+        <p class="stage-blurb">${R.esc(stage.blurb || '')}</p>
+        ${stage.instructions ? `<div class="stage-instructions">${R.esc(stage.instructions)}</div>` : ''}
+        ${stage.context ? `<div class="pill" style="margin-top:14px">${R.esc(stage.context)}</div>` : ''}
+        ${stage.format === 'algebra' ? algebraView(stage) : ''}
+        ${stage.format === 'whoami' ? whoamiClues(stage) : ''}
+
+        <div style="margin-top:22px" id="fields">${R.fieldsHTML(stage, values)}</div>
+
+        ${revealed ? '' : '<p class="mono muted" style="font-size:10.5px;letter-spacing:0.05em;margin-top:14px">↻ Shared sheet — anything your teammates type appears here live, and answers save automatically.</p>'}
+
+        <div class="row spread" style="margin-top:14px">
+          <button class="btn btn-primary" id="submitBtn" ${revealed ? 'disabled' : ''}>
+            ${revealed ? 'Submissions closed' : 'Submit answers ▸'}
+          </button>
+          <span class="mono muted" id="saveState" style="font-size:11px"></span>
+        </div>
+        ${revealed ? '<div id="revealHost" style="margin-top:20px"></div>' : ''}
+      </div>`;
+
+    wireFields(stage);
+    if (revealed) showReveal(stage);
+  }
+
+  function waiting(title, sub) {
+    return `<div class="card" style="padding:34px;text-align:center">
+      <div class="kicker" style="justify-content:center"><span class="dot"></span> Live</div>
+      <h1 class="display" style="font-size:2rem;margin:6px 0">${R.esc(title)}</h1>
+      <p class="muted" style="max-width:440px;margin:0 auto">${R.esc(sub)}</p>
+      <div style="margin-top:18px"><span class="pill is-live"><span class="led"></span> waiting for the quizmaster</span></div>
+    </div>`;
+  }
+
+  function algebraView(stage) {
+    return `<div class="algebra" style="margin-top:18px">${stage.equation.map((l) =>
+      `<div class="alg-line"><div class="alg-op">${R.esc(l.op)}</div><div class="alg-txt">${R.esc(l.line)}</div></div>`).join('')}</div>`;
+  }
+  function whoamiClues(stage) {
+    let flat = 0;
+    const players = stage.players.map((p) => {
+      const clues = p.clues.map((c) => {
+        const shown = flat++ < state.clue_step;
+        return `<div class="wa-clue ${shown ? 'shown' : ''}"><div class="wa-pts">${c.pts}pt${c.pts > 1 ? 's' : ''}</div><div>${shown ? R.esc(c.text) : '• • •'}</div></div>`;
+      }).join('');
+      return `<div class="wa-player"><h4>${R.esc(p.label)}</h4>${clues}</div>`;
+    }).join('');
+    return `<div class="whoami" style="margin-top:18px">${players}</div>`;
+  }
+
+  // --- field wiring + autosave ----------------------------------------
+  function wireFields(stage) {
+    const fieldsEl = $('#fields');
+    fieldsEl.querySelectorAll('.qfield').forEach((el) => {
+      if (state.revealed) { el.disabled = true; return; }
+      el.addEventListener('input', () => {
+        drafts[stage.id] = R.collect(stage, fieldsEl);
+        $('#saveState') && ($('#saveState').textContent = 'saving…');
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => autosave(stage, false), 700);
+      });
+    });
+    const btn = $('#submitBtn');
+    if (btn && !state.revealed) btn.onclick = () => {
+      drafts[stage.id] = R.collect(stage, fieldsEl);
+      autosave(stage, true);
+      toast('Answers sent to the quizmaster ✓', 'ok');
+    };
+  }
+  function autosave(stage, submitted) {
+    if (submitted) submittedStages[stage.id] = true;
+    const sub = !!submittedStages[stage.id];   // once a team submits, stay submitted
+    const payload = drafts[stage.id] || {};
+    serverAnswers[stage.id] = payload;
+    Q.submitAnswers(stage.id, teamId, payload, sub).then((ok) => {
+      const s = $('#saveState');
+      if (s) s.textContent = ok ? (sub ? 'submitted ✓ (still editable)' : 'saved') : 'offline — will retry';
+    });
+  }
+
+  // --- collaborative sync: merge a teammate's edits into my open sheet --
+  function applyTeammateUpdates() {
+    const sid = state.stage_id;
+    if (state.revealed || !Q.stage(sid)) return;
+    const server = serverAnswers[sid];
+    const fieldsEl = $('#fields');
+    if (!server || !fieldsEl) return;
+    let changed = false;
+    fieldsEl.querySelectorAll('.qfield').forEach((el) => {
+      const k = el.dataset.key;
+      if (el === document.activeElement) return;          // never overwrite what I'm typing
+      if (server[k] != null && el.value !== server[k]) { el.value = server[k]; changed = true; }
+    });
+    // re-collect so my next autosave carries teammates' fields too
+    drafts[sid] = R.collect(Q.stage(sid), fieldsEl);
+    if (changed) {
+      const s = $('#saveState');
+      if (s) { s.textContent = '✦ teammate updated'; clearTimeout(s._t); s._t = setTimeout(() => { s.textContent = submittedStages[sid] ? 'submitted ✓ (still editable)' : 'saved'; }, 1600); }
+    }
+    if (submittedStages[sid]) {
+      const b = $('#submitBtn');
+      if (b && !state.revealed) b.textContent = 'Resubmit answers ▸';
+    }
+  }
+
+  // --- reveal ----------------------------------------------------------
+  async function showReveal(stage) {
+    const wrap = $('#revealHost');
+    if (!wrap) return;
+    let ans = revealCache[stage.id];
+    if (!ans) { ans = await Q.getReveal(stage.id); revealCache[stage.id] = ans; }
+    wrap.innerHTML = ans ? R.answersHTML(stage, ans)
+      : '<p class="muted">Answers are being revealed on the big screen…</p>';
+  }
+
+  // --- scoreboard ------------------------------------------------------
+  function renderScoreboard() {
+    const totals = Q.totals(scores);
+    const ranked = cfg.TEAMS.map((t) => ({ id: t.id, name: Q.teamName(t.id, teams), accent: t.accent, pts: totals[t.id] || 0 }))
+      .sort((a, b) => b.pts - a.pts);
+    $('#scoreboard').innerHTML = '<tbody>' + ranked.map((t, i) =>
+      `<tr ${t.id === teamId ? 'style="background:rgba(255,255,255,0.04)"' : ''}>
+        <td class="num" style="width:34px">${i + 1}</td>
+        <td><span class="score-chip"><span class="score-dot" style="background:${t.accent}"></span>${R.esc(t.name)}${t.id === teamId ? ' <span class="mono muted">(you)</span>' : ''}</span></td>
+        <td class="tot" style="text-align:right">${t.pts}</td>
+      </tr>`).join('') + '</tbody>';
+  }
+
+  // --- chooser (no/invalid team) --------------------------------------
+  function renderChooser() {
+    document.querySelector('main').innerHTML =
+      `<div class="card" style="padding:30px;text-align:center;max-width:520px;margin:0 auto">
+        <div class="kicker" style="justify-content:center"><span class="dot"></span> Team Room</div>
+        <h1 class="display" style="font-size:2rem;margin:8px 0">Which team are you?</h1>
+        <p class="muted" style="margin-bottom:20px">Pick your team to open your answer sheet. (Your quizmaster will normally send you a direct link.)</p>
+        <div class="stack">
+          ${cfg.TEAMS.map((t, i) => `<a class="btn btn-block" style="border-color:${t.accent}" href="?team=${i + 1}">${R.esc(t.defaultName)}</a>`).join('')}
+        </div>
+      </div>`;
+    $('#conn') && ($('#conn').style.display = 'none');
+  }
+
+  // --- boot ------------------------------------------------------------
+  renderIdentity();
+  // seed name on the server if we have a local one and the server is blank
+  try { const ls = localStorage.getItem(NAME_LS); if (ls) Q.setTeamName(teamId, ls); } catch (e) {}
+
+  Q.onState((s) => {
+    state = s; setConn();
+    render();
+  });
+  function setConn() {
+    $('#conn').className = Q.online ? 'pill is-live' : 'pill is-off';
+    $('#conn').innerHTML = '<span class="led"></span> ' + (Q.online ? 'live' : 'offline');
+  }
+  Q.onTeams((rows) => { teams = rows; renderIdentity(); renderScoreboard(); });
+  Q.onScores((rows) => { scores = rows; renderScoreboard(); });
+  Q.onAnswers((rows) => {
+    rows.filter((r) => r.team_id === teamId).forEach((r) => {
+      serverAnswers[r.stage_id] = r.payload || {};
+      if (r.submitted) submittedStages[r.stage_id] = true;
+      if (!drafts[r.stage_id]) drafts[r.stage_id] = Object.assign({}, r.payload || {});
+    });
+    applyTeammateUpdates();   // live-merge a teammate's edits into my open sheet
+  });
+
+  // --- presence: how many devices are on this team's sheet -------------
+  function setupPresence() {
+    if (!Q.online || !Q.sb) return;
+    const me = 'p' + Math.random().toString(36).slice(2);
+    try {
+      const ch = Q.sb.channel('presence-' + Q.QID + '-' + teamId, { config: { presence: { key: me } } });
+      if (typeof ch.track !== 'function') return;   // backend without presence support
+      ch.on('presence', { event: 'sync' }, () => {
+        try {
+          const st = ch.presenceState();
+          presenceCount = Math.max(1, Object.keys(st).length);
+          const el = $('#presence');
+          if (el) el.innerHTML = '👥 ' + presenceCount + (presenceCount > 1 ? ' here' : ' here');
+        } catch (e) {}
+      }).subscribe((status) => { if (status === 'SUBSCRIBED') ch.track({ at: Date.now() }); });
+    } catch (e) { /* presence is a bonus; never block the page */ }
+  }
+  setupPresence();
+})();
+</script>
+</body>
+</html>
